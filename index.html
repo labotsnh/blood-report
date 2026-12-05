@@ -8836,7 +8836,7 @@ function printReasonReport() {
 // របាយការណ៍ តាមផ្នែក (By Ward) — one line per patient, grouped by the requesting ward; Print/PDF + Excel
 // ═══════════════════════════════════════════
 var _bwInit = false;
-var _BW_HDR = ['ថ្ងៃស្នើសុំ', 'ផ្នែក', '👥 ឈ្មោះអ្នកជំងឺ', '🩸 X-Match', '✅ យកប្រើ', 'ថ្ងៃ ម៉ោង យកប្រើ', '🔄 វិលស្តុក', '↩️ សង', '⛔ ពុំអាចសង', 'Group / Rh', 'ប្រភេទ Bag'];
+var _BW_HDR = ['ថ្ងៃស្នើសុំ', 'ផ្នែក', '👥 ឈ្មោះអ្នកជំងឺ', '👨‍⚕️ គ្រូពេទ្យស្នើសុំ', '🩸 X-Match', '✅ យកប្រើ', 'ថ្ងៃ ម៉ោង យកប្រើ', '🔄 វិលស្តុក', '↩️ សង', '⛔ ពុំអាចសង', 'Group / Rh', 'ប្រភេទ Bag'];
 function _bwCounts(list) {   // ['O Pos','O Pos','A Pos'] → "O Pos ×2, A Pos"
   var c = {}, order = [];
   list.forEach(function(x) { if (!c[x]) { c[x] = 0; order.push(x); } c[x]++; });
@@ -8861,7 +8861,7 @@ function _bwRows() {
       if (r['bag_used' + sfx] && dt) { var s = String(dt).replace('T', ' ').slice(0, 16); if (taken.indexOf(s) < 0) taken.push(s); }
     });
     rows.push({
-      date: d, ward: ward || 'មិនបញ្ជាក់', name: r.name || '-',
+      date: d, ward: ward || 'មិនបញ្ជាក់', name: r.name || '-', doctor: String(r.doctor_req || '').trim(),
       xm: _num(r.xmatch), used: _num(r.qty_used), takenDt: taken.join(', '),
       back: _num(r.back_stock), ret: _num(r.qty_return),
       cannot: (r.cannot_return === 'ពុំអាច' || r.cannot_return === 'yes') ? 1 : 0,
@@ -8888,7 +8888,7 @@ function _bwTableHtml(rows) {
   var td = 'padding:7px 10px;border-bottom:1px solid #E2E8F0;font-size:12.5px;vertical-align:top;max-width:none;overflow:visible;text-overflow:clip;white-space:normal';
   var n = function(v) { return v ? v : '-'; };
   var h = '<table style="width:100%;border-collapse:collapse"><thead><tr><th style="' + th + '">#</th>' +
-    _BW_HDR.map(function(t, i) { return '<th style="' + th + (i >= 3 && i <= 8 && i !== 5 ? ';text-align:center' : '') + '">' + t + '</th>'; }).join('') + '</tr></thead><tbody>';
+    _BW_HDR.map(function(t, i) { return '<th style="' + th + (i >= 4 && i <= 9 && i !== 6 ? ';text-align:center' : '') + '">' + t + '</th>'; }).join('') + '</tr></thead><tbody>';
   var G = { n: 0, xm: 0, used: 0, back: 0, ret: 0, cannot: 0 }, k = 0;
   _bwGroups(rows).forEach(function(g) {
     h += '<tr><td colspan="' + (_BW_HDR.length + 1) + '" style="padding:8px 10px;background:#E0F2FE;color:#0C4A6E;font-weight:900;font-size:13px;border-bottom:1px solid #BAE6FD">🏥 ' + eH(g.ward) + ' <span style="font-weight:700;font-size:11.5px;color:#475569">· ' + g.tot.n + ' ករណី</span></td></tr>';
@@ -8898,6 +8898,7 @@ function _bwTableHtml(rows) {
         '<td style="' + td + ';white-space:nowrap">' + eH(r.date || '-') + '</td>' +
         '<td style="' + td + '">' + eH(r.ward) + '</td>' +
         '<td style="' + td + ';font-weight:700">' + eH(r.name) + '</td>' +
+        '<td style="' + td + '">' + eH(r.doctor || '-') + '</td>' +
         '<td style="' + td + ';text-align:center;font-weight:800">' + n(r.xm) + '</td>' +
         '<td style="' + td + ';text-align:center;font-weight:800;color:#059669">' + n(r.used) + '</td>' +
         '<td style="' + td + ';white-space:nowrap">' + eH(r.takenDt || '-') + '</td>' +
@@ -8908,7 +8909,7 @@ function _bwTableHtml(rows) {
         '<td style="' + td + '">' + eH(r.type || '-') + '</td></tr>';
     });
     var sub = function(t, label, bg) {
-      return '<tr style="background:' + bg + ';font-weight:900"><td colspan="4" style="padding:8px 10px;text-align:right;font-size:12.5px;color:#0C4A6E;font-family:inherit">' + label + '</td>' +
+      return '<tr style="background:' + bg + ';font-weight:900"><td colspan="5" style="padding:8px 10px;text-align:right;font-size:12.5px;color:#0C4A6E;font-family:inherit">' + label + '</td>' +
         '<td style="padding:8px 10px;text-align:center">' + t.xm + '</td><td style="padding:8px 10px;text-align:center">' + t.used + '</td><td></td>' +
         '<td style="padding:8px 10px;text-align:center">' + t.back + '</td><td style="padding:8px 10px;text-align:center">' + t.ret + '</td>' +
         '<td style="padding:8px 10px;text-align:center">' + t.cannot + '</td><td colspan="2"></td></tr>';
@@ -8918,7 +8919,7 @@ function _bwTableHtml(rows) {
   });
   h += sub0(G);
   function sub0(t) {
-    return '<tr style="background:#0C4A6E;color:white;font-weight:900"><td colspan="4" style="padding:10px;text-align:right;font-size:13px;color:white;font-family:inherit">សរុបទាំងអស់ (' + t.n + ' ករណី)</td>' +
+    return '<tr style="background:#0C4A6E;color:white;font-weight:900"><td colspan="5" style="padding:10px;text-align:right;font-size:13px;color:white;font-family:inherit">សរុបទាំងអស់ (' + t.n + ' ករណី)</td>' +
       '<td style="padding:10px;text-align:center">' + t.xm + '</td><td style="padding:10px;text-align:center">' + t.used + '</td><td></td>' +
       '<td style="padding:10px;text-align:center">' + t.back + '</td><td style="padding:10px;text-align:center">' + t.ret + '</td>' +
       '<td style="padding:10px;text-align:center">' + t.cannot + '</td><td colspan="2"></td></tr>';
@@ -8963,15 +8964,15 @@ function exportByWardExcel() {
   _bwGroups(rows).forEach(function(g) {
     g.rows.forEach(function(r) {
       k++;
-      aoa.push([k, r.date, r.ward, r.name, r.xm || '', r.used || '', r.takenDt, r.back || '', r.ret || '', r.cannot ? 'ពុំអាចសង' : '', r.grp, r.type]);
+      aoa.push([k, r.date, r.ward, r.name, r.doctor, r.xm || '', r.used || '', r.takenDt, r.back || '', r.ret || '', r.cannot ? 'ពុំអាចសង' : '', r.grp, r.type]);
     });
-    aoa.push(['', '', 'សរុប ' + g.ward, g.tot.n + ' ករណី', g.tot.xm, g.tot.used, '', g.tot.back, g.tot.ret, g.tot.cannot, '', '']);
+    aoa.push(['', '', 'សរុប ' + g.ward, g.tot.n + ' ករណី', '', g.tot.xm, g.tot.used, '', g.tot.back, g.tot.ret, g.tot.cannot, '', '']);
     aoa.push([]);
     Object.keys(G).forEach(function(key) { G[key] += g.tot[key]; });
   });
-  aoa.push(['', '', 'សរុបទាំងអស់', G.n + ' ករណី', G.xm, G.used, '', G.back, G.ret, G.cannot, '', '']);
+  aoa.push(['', '', 'សរុបទាំងអស់', G.n + ' ករណី', '', G.xm, G.used, '', G.back, G.ret, G.cannot, '', '']);
   var ws = XLSX.utils.aoa_to_sheet(aoa);
-  ws['!cols'] = [{wch:5},{wch:12},{wch:16},{wch:26},{wch:10},{wch:10},{wch:30},{wch:10},{wch:8},{wch:12},{wch:16},{wch:16}];
+  ws['!cols'] = [{wch:5},{wch:12},{wch:16},{wch:26},{wch:24},{wch:10},{wch:10},{wch:30},{wch:10},{wch:8},{wch:12},{wch:16},{wch:16}];
   var wb = XLSX.utils.book_new();
   XLSX.utils.book_append_sheet(wb, ws, 'By Ward');
   var f = document.getElementById('bw-from')?.value || '', t = document.getElementById('bw-to')?.value || '';
