@@ -7177,6 +7177,24 @@ function deleteDoctor(id, name) {
     <!-- Ward Tables -->
     <div id="rpt-ward-tables"></div>
 
+    <!-- By-ward detail report: one line per patient, grouped by the requesting ward -->
+    <div class="card" id="rpt-byward-card" style="margin-top:24px;padding:24px">
+      <div style="display:flex;align-items:center;flex-wrap:wrap;gap:12px;margin-bottom:16px">
+        <h3 style="font-size:15px;font-weight:800;margin:0">🏥 របាយការណ៍ តាមផ្នែក (By Ward)</h3>
+        <span id="bw-count" style="font-size:11px;color:var(--muted);background:#F1F5F9;padding:3px 10px;border-radius:20px;font-weight:600">0 ករណី</span>
+        <div style="margin-left:auto;display:flex;gap:8px;flex-wrap:wrap;align-items:center">
+          <span style="font-size:12px;color:var(--muted);font-weight:600">ថ្ងៃស្នើសុំ</span>
+          <input type="date" id="bw-from" onchange="buildByWard()" style="border:1.5px solid var(--border);border-radius:8px;padding:6px 8px;font-size:12.5px">
+          <span style="font-size:12px;color:var(--muted)">ដល់</span>
+          <input type="date" id="bw-to" onchange="buildByWard()" style="border:1.5px solid var(--border);border-radius:8px;padding:6px 8px;font-size:12.5px">
+          <select id="bw-ward" onchange="buildByWard()" style="border:1.5px solid var(--border);border-radius:8px;padding:7px 8px;font-size:12.5px;font-family:inherit"><option value="">🏥 គ្រប់ផ្នែក</option></select>
+          <button onclick="printByWard()" style="background:#0369A1;color:white;border:none;border-radius:9px;padding:8px 16px;font-size:12px;font-weight:700;cursor:pointer">🖨️ Print / PDF</button>
+          <button onclick="exportByWardExcel()" style="background:linear-gradient(135deg,#059669,#047857);color:white;border:none;border-radius:9px;padding:8px 16px;font-size:12px;font-weight:700;cursor:pointer">⬇️ Export Excel</button>
+        </div>
+      </div>
+      <div id="bw-table" style="overflow-x:auto"></div>
+    </div>
+
     <!-- Bag Back Reason Report -->
     <div class="card" id="rpt-reason-card" style="margin-top:24px;padding:24px">
       <div style="display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:12px;margin-bottom:20px">
@@ -8173,6 +8191,7 @@ function buildReport() {
   _buildPieCharts(recs);
   _buildWardTables(recs);
   _buildReasonReport(_rptReasonData());
+  buildByWard();
 }
 
 function _rptReasonData() {
@@ -8811,6 +8830,153 @@ function printReasonReport() {
   const titleHtml = `<h1 style="font-size:20px;font-weight:900;margin:0 0 4px">🔄 របាយការណ៍ មូលហេតុ វិលចូលស្តុក</h1>
     <p style="color:#666;font-size:12px;margin:0 0 20px">Printed ${new Date().toLocaleString()}${range}</p>`;
   _openPrintWindow(titleHtml, bodyHtml);
+}
+
+// ═══════════════════════════════════════════
+// របាយការណ៍ តាមផ្នែក (By Ward) — one line per patient, grouped by the requesting ward; Print/PDF + Excel
+// ═══════════════════════════════════════════
+var _bwInit = false;
+var _BW_HDR = ['ថ្ងៃស្នើសុំ', 'ផ្នែក', '👥 ឈ្មោះអ្នកជំងឺ', '🩸 X-Match', '✅ យកប្រើ', 'ថ្ងៃ ម៉ោង យកប្រើ', '🔄 វិលស្តុក', '↩️ សង', '⛔ ពុំអាចសង', 'Group / Rh', 'ប្រភេទ Bag'];
+function _bwCounts(list) {   // ['O Pos','O Pos','A Pos'] → "O Pos ×2, A Pos"
+  var c = {}, order = [];
+  list.forEach(function(x) { if (!c[x]) { c[x] = 0; order.push(x); } c[x]++; });
+  return order.map(function(x) { return c[x] > 1 ? x + ' ×' + c[x] : x; }).join(', ');
+}
+function _bwRows() {
+  var from = document.getElementById('bw-from')?.value || '', to = document.getElementById('bw-to')?.value || '';
+  var wardSel = document.getElementById('bw-ward')?.value || '';
+  var rows = [];
+  allRecs.forEach(function(r) {
+    var d = (r.date || '').slice(0, 10);
+    if ((from || to) && !d) return;
+    if (from && d < from) return;
+    if (to && d > to) return;
+    var ward = r.ward_from || '';
+    if (wardSel && (wardSel === '__none' ? ward : ward !== wardSel)) return;
+    var grps = [], types = [], taken = [];
+    BAG_SFXS.forEach(function(sfx) {
+      var g = r['grp' + sfx], t = r['blood_type' + sfx];
+      if (g || t || r['blood_code' + sfx]) { if (g) grps.push(g); if (t) types.push(t); }
+      var dt = r['bag_taken_dt' + sfx];
+      if (r['bag_used' + sfx] && dt) { var s = String(dt).replace('T', ' ').slice(0, 16); if (taken.indexOf(s) < 0) taken.push(s); }
+    });
+    rows.push({
+      date: d, ward: ward || 'មិនបញ្ជាក់', name: r.name || '-',
+      xm: _num(r.xmatch), used: _num(r.qty_used), takenDt: taken.join(', '),
+      back: _num(r.back_stock), ret: _num(r.qty_return),
+      cannot: (r.cannot_return === 'ពុំអាច' || r.cannot_return === 'yes') ? 1 : 0,
+      grp: _bwCounts(grps), type: _bwCounts(types)
+    });
+  });
+  rows.sort(function(a, b) { return a.ward.localeCompare(b.ward) || a.date.localeCompare(b.date) || a.name.localeCompare(b.name); });
+  return rows;
+}
+// [{ward, rows, tot}] in ward order, tot = per-ward sums
+function _bwGroups(rows) {
+  var out = [], idx = {};
+  rows.forEach(function(r) {
+    var g = idx[r.ward];
+    if (!g) { g = idx[r.ward] = { ward: r.ward, rows: [], tot: { n: 0, xm: 0, used: 0, back: 0, ret: 0, cannot: 0 } }; out.push(g); }
+    g.rows.push(r);
+    g.tot.n++; g.tot.xm += r.xm; g.tot.used += r.used; g.tot.back += r.back; g.tot.ret += r.ret; g.tot.cannot += r.cannot;
+  });
+  return out;
+}
+function _bwTableHtml(rows) {
+  if (!rows.length) return '<div class="empty"><div class="ei">📭</div><p>គ្មានទិន្នន័យក្នុងចន្លោះនេះទេ</p></div>';
+  var th = 'padding:9px 10px;text-align:left;white-space:nowrap;background:#0C4A6E;color:white;font-size:12px';
+  var td = 'padding:7px 10px;border-bottom:1px solid #E2E8F0;font-size:12.5px;vertical-align:top;max-width:none;overflow:visible;text-overflow:clip;white-space:normal';
+  var n = function(v) { return v ? v : '-'; };
+  var h = '<table style="width:100%;border-collapse:collapse"><thead><tr><th style="' + th + '">#</th>' +
+    _BW_HDR.map(function(t, i) { return '<th style="' + th + (i >= 3 && i <= 8 && i !== 5 ? ';text-align:center' : '') + '">' + t + '</th>'; }).join('') + '</tr></thead><tbody>';
+  var G = { n: 0, xm: 0, used: 0, back: 0, ret: 0, cannot: 0 }, k = 0;
+  _bwGroups(rows).forEach(function(g) {
+    h += '<tr><td colspan="' + (_BW_HDR.length + 1) + '" style="padding:8px 10px;background:#E0F2FE;color:#0C4A6E;font-weight:900;font-size:13px;border-bottom:1px solid #BAE6FD">🏥 ' + eH(g.ward) + ' <span style="font-weight:700;font-size:11.5px;color:#475569">· ' + g.tot.n + ' ករណី</span></td></tr>';
+    g.rows.forEach(function(r) {
+      k++;
+      h += '<tr><td style="' + td + ';color:#94A3B8">' + k + '</td>' +
+        '<td style="' + td + ';white-space:nowrap">' + eH(r.date || '-') + '</td>' +
+        '<td style="' + td + '">' + eH(r.ward) + '</td>' +
+        '<td style="' + td + ';font-weight:700">' + eH(r.name) + '</td>' +
+        '<td style="' + td + ';text-align:center;font-weight:800">' + n(r.xm) + '</td>' +
+        '<td style="' + td + ';text-align:center;font-weight:800;color:#059669">' + n(r.used) + '</td>' +
+        '<td style="' + td + ';white-space:nowrap">' + eH(r.takenDt || '-') + '</td>' +
+        '<td style="' + td + ';text-align:center;font-weight:800;color:#9D174D">' + n(r.back) + '</td>' +
+        '<td style="' + td + ';text-align:center;font-weight:800;color:#0F766E">' + n(r.ret) + '</td>' +
+        '<td style="' + td + ';text-align:center;font-weight:800;color:#B91C1C">' + (r.cannot ? '⛔' : '-') + '</td>' +
+        '<td style="' + td + '">' + eH(r.grp || '-') + '</td>' +
+        '<td style="' + td + '">' + eH(r.type || '-') + '</td></tr>';
+    });
+    var sub = function(t, label, bg) {
+      return '<tr style="background:' + bg + ';font-weight:900"><td colspan="4" style="padding:8px 10px;text-align:right;font-size:12.5px;color:#0C4A6E;font-family:inherit">' + label + '</td>' +
+        '<td style="padding:8px 10px;text-align:center">' + t.xm + '</td><td style="padding:8px 10px;text-align:center">' + t.used + '</td><td></td>' +
+        '<td style="padding:8px 10px;text-align:center">' + t.back + '</td><td style="padding:8px 10px;text-align:center">' + t.ret + '</td>' +
+        '<td style="padding:8px 10px;text-align:center">' + t.cannot + '</td><td colspan="2"></td></tr>';
+    };
+    h += sub(g.tot, 'សរុប ' + eH(g.ward) + ' (' + g.tot.n + ' ករណី)', '#F1F5F9');
+    Object.keys(G).forEach(function(key) { G[key] += g.tot[key]; });
+  });
+  h += sub0(G);
+  function sub0(t) {
+    return '<tr style="background:#0C4A6E;color:white;font-weight:900"><td colspan="4" style="padding:10px;text-align:right;font-size:13px;color:white;font-family:inherit">សរុបទាំងអស់ (' + t.n + ' ករណី)</td>' +
+      '<td style="padding:10px;text-align:center">' + t.xm + '</td><td style="padding:10px;text-align:center">' + t.used + '</td><td></td>' +
+      '<td style="padding:10px;text-align:center">' + t.back + '</td><td style="padding:10px;text-align:center">' + t.ret + '</td>' +
+      '<td style="padding:10px;text-align:center">' + t.cannot + '</td><td colspan="2"></td></tr>';
+  }
+  return h + '</tbody></table>';
+}
+function buildByWard() {
+  if (!document.getElementById('bw-table')) return;
+  var fromEl = document.getElementById('bw-from'), toEl = document.getElementById('bw-to');
+  if (!_bwInit) {   // first open: this month, so the list is never huge
+    _bwInit = true;
+    var t = _todayStr();
+    if (!fromEl.value) fromEl.value = t.slice(0, 8) + '01';
+    if (!toEl.value) toEl.value = t;
+  }
+  var sel = document.getElementById('bw-ward'), cur = sel.value;
+  var wards = {}; allRecs.forEach(function(r) { wards[r.ward_from || '__none'] = 1; });
+  sel.innerHTML = '<option value="">🏥 គ្រប់ផ្នែក</option>' + Object.keys(wards).sort().map(function(w) {
+    return '<option value="' + eH(w) + '">' + eH(w === '__none' ? 'មិនបញ្ជាក់' : w) + '</option>'; }).join('');
+  sel.value = wards[cur] ? cur : '';
+  var rows = _bwRows();
+  document.getElementById('bw-count').textContent = rows.length + ' ករណី';
+  document.getElementById('bw-table').innerHTML = _bwTableHtml(rows);
+}
+function _bwRangeLabel() {
+  var f = document.getElementById('bw-from')?.value || '', t = document.getElementById('bw-to')?.value || '', w = document.getElementById('bw-ward');
+  var wl = w && w.value ? ' · ' + (w.value === '__none' ? 'មិនបញ្ជាក់' : w.value) : '';
+  return ((f || t) ? (f || '…') + ' — ' + (t || '…') : 'ទាំងអស់') + wl;
+}
+function printByWard() {
+  var rows = _bwRows();
+  var titleHtml = '<h1 style="font-size:20px;font-weight:900;margin:0 0 4px">🏥 TSNHL Blood Report — របាយការណ៍ តាមផ្នែក (By Ward)</h1>' +
+    '<p style="color:#666;font-size:12px;margin:0 0 20px">ថ្ងៃស្នើសុំ: ' + eH(_bwRangeLabel()) + ' · Printed ' + new Date().toLocaleString() + '</p>';
+  _openPrintWindow(titleHtml, '<div>' + _bwTableHtml(rows) + '</div>');
+}
+function exportByWardExcel() {
+  if (typeof XLSX === 'undefined') { showToast('XLSX library not loaded!', 'err'); return; }
+  var rows = _bwRows();
+  if (!rows.length) { showToast('គ្មានទិន្នន័យក្នុងចន្លោះនេះទេ', 'err'); return; }
+  var aoa = [['របាយការណ៍ តាមផ្នែក (By Ward)', _bwRangeLabel()], [], ['#'].concat(_BW_HDR)];
+  var G = { n: 0, xm: 0, used: 0, back: 0, ret: 0, cannot: 0 }, k = 0;
+  _bwGroups(rows).forEach(function(g) {
+    g.rows.forEach(function(r) {
+      k++;
+      aoa.push([k, r.date, r.ward, r.name, r.xm || '', r.used || '', r.takenDt, r.back || '', r.ret || '', r.cannot ? 'ពុំអាចសង' : '', r.grp, r.type]);
+    });
+    aoa.push(['', '', 'សរុប ' + g.ward, g.tot.n + ' ករណី', g.tot.xm, g.tot.used, '', g.tot.back, g.tot.ret, g.tot.cannot, '', '']);
+    aoa.push([]);
+    Object.keys(G).forEach(function(key) { G[key] += g.tot[key]; });
+  });
+  aoa.push(['', '', 'សរុបទាំងអស់', G.n + ' ករណី', G.xm, G.used, '', G.back, G.ret, G.cannot, '', '']);
+  var ws = XLSX.utils.aoa_to_sheet(aoa);
+  ws['!cols'] = [{wch:5},{wch:12},{wch:16},{wch:26},{wch:10},{wch:10},{wch:30},{wch:10},{wch:8},{wch:12},{wch:16},{wch:16}];
+  var wb = XLSX.utils.book_new();
+  XLSX.utils.book_append_sheet(wb, ws, 'By Ward');
+  var f = document.getElementById('bw-from')?.value || '', t = document.getElementById('bw-to')?.value || '';
+  XLSX.writeFile(wb, 'Blood_Report_ByWard' + (f || t ? '_' + (f || '') + '_' + (t || '') : '') + '.xlsx');
+  showToast('⬇️ Exported ' + rows.length + ' ករណី', 'ok');
 }
 
 function exportReportExcel() {
