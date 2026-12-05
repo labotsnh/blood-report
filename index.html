@@ -3955,6 +3955,61 @@ function debounce(fn, delay) {
 }
 const applyFilterDebounced = debounce(() => applyFilter(), 280);
 
+// ── Main File: pick 2–3 (or more) wards at once. A record matches when its ផ្នែកស្នើ or ទៅ is one of the picked wards
+// (same rule as the Ward text box). Print / Export Excel then only contain those wards.
+var _wardSel = [];
+function _mainFilterActive() {
+  return !!((document.getElementById('s-hn')?.value || '').trim() || (document.getElementById('s-ward')?.value || '').trim() ||
+    (document.getElementById('s-date')?.value || '').trim() || activeDay !== 'all' || activeSpecial || _wardSel.length);
+}
+// What Export/Print should use: the filtered list when ANY filter is on (even if it matched nothing), otherwise everything
+function _mainExportData() { return _mainFilterActive() ? filtered : allRecs; }
+function _wardChoices() {
+  var m = {};
+  allRecs.forEach(function(r) { if (r.ward_from) m[r.ward_from] = 1; if (r.ward_to) m[r.ward_to] = 1; });
+  return Object.keys(m).sort(function(a, b) { return a.localeCompare(b); });
+}
+function wardMultiLabel() {
+  var b = document.getElementById('ward-multi-btn');
+  if (!b) return;
+  b.textContent = _wardSel.length ? '🏥 ' + _wardSel.join(', ') + ' ▾' : '☑️ ជ្រើសច្រើនផ្នែក ▾';
+  b.style.background = _wardSel.length ? '#E0F2FE' : 'white';
+  b.style.borderColor = _wardSel.length ? '#0369A1' : 'var(--border)';
+  b.style.color = _wardSel.length ? '#0C4A6E' : 'inherit';
+}
+function toggleWardMulti(ev) {
+  if (ev) ev.stopPropagation();
+  var pop = document.getElementById('ward-multi-pop');
+  if (pop) { pop.remove(); return; }
+  var btn = document.getElementById('ward-multi-btn');
+  pop = document.createElement('div');
+  pop.id = 'ward-multi-pop';
+  pop.style.cssText = 'position:absolute;z-index:300;top:100%;left:0;margin-top:4px;min-width:230px;max-width:320px;max-height:320px;overflow-y:auto;background:white;border:1.5px solid #0369A1;border-radius:10px;box-shadow:0 12px 36px rgba(0,0,0,.2);padding:6px';
+  pop.onclick = function(e) { e.stopPropagation(); };
+  var ws = _wardChoices();
+  pop.innerHTML = '<div style="display:flex;justify-content:space-between;padding:4px 6px 6px;border-bottom:1px solid var(--border);margin-bottom:4px">' +
+      '<span style="font-size:11px;font-weight:800;color:var(--muted)">ជ្រើសផ្នែក (' + _wardSel.length + ')</span>' +
+      '<button type="button" onclick="wardMultiClear()" style="border:none;background:none;color:#B91C1C;font-size:11.5px;font-weight:800;cursor:pointer">✕ ជម្រះ</button></div>' +
+    (ws.length ? ws.map(function(w) {
+      return '<label style="display:flex;align-items:center;gap:8px;padding:6px 8px;border-radius:7px;cursor:pointer;font-size:13px"><input type="checkbox" value="' + eH(w) + '"' +
+        (_wardSel.indexOf(w) >= 0 ? ' checked' : '') + ' onchange="wardMultiToggle(this)" style="accent-color:#0369A1;width:15px;height:15px">' + eH(w) + '</label>';
+    }).join('') : '<div style="padding:10px;color:var(--muted);font-size:12px">គ្មានផ្នែក</div>');
+  btn.parentElement.appendChild(pop);
+  setTimeout(function() { document.addEventListener('click', _wardMultiOutside); }, 0);
+}
+function _wardMultiOutside() { document.getElementById('ward-multi-pop')?.remove(); document.removeEventListener('click', _wardMultiOutside); }
+function wardMultiToggle(cb) {
+  var i = _wardSel.indexOf(cb.value);
+  if (cb.checked && i < 0) _wardSel.push(cb.value);
+  if (!cb.checked && i >= 0) _wardSel.splice(i, 1);
+  wardMultiLabel(); applyFilter();
+}
+function wardMultiClear() {
+  _wardSel = []; wardMultiLabel();
+  document.querySelectorAll('#ward-multi-pop input[type=checkbox]').forEach(function(c) { c.checked = false; });
+  applyFilter();
+}
+
 function applyFilter() {
   const hn   = (document.getElementById('s-hn')?.value   || '').trim().toLowerCase();
   const wd   = (document.getElementById('s-ward')?.value || '').trim().toLowerCase();
@@ -3963,6 +4018,7 @@ function applyFilter() {
     if (activeDay !== 'all' && r.sheet !== activeDay) return false;
     if (hn && !(String(r.hn || '').toLowerCase().includes(hn) || String(r.name || '').toLowerCase().includes(hn))) return false;
     if (wd && !(String(r.ward_from || '').toLowerCase().includes(wd) || String(r.ward_to || '').toLowerCase().includes(wd))) return false;
+    if (_wardSel.length && !(_wardSel.indexOf(r.ward_from || '') >= 0 || _wardSel.indexOf(r.ward_to || '') >= 0)) return false;
     if (dt && !String(r.date      || '').includes(dt)) return false;
     // Special filters
     if (activeSpecial === 'sent'    && !(parseFloat(r.stock_sent)   > 0)) return false;
@@ -3983,6 +4039,7 @@ function clearSearch() {
   document.getElementById('s-hn').value   = '';
   document.getElementById('s-ward').value = '';
   document.getElementById('s-date').value = '';
+  _wardSel = []; wardMultiLabel();
   applyFilter();
 }
 
@@ -5140,13 +5197,10 @@ function fv(vv) {
 // EXPORT EXCEL
 // ═══════════════════════════════════════════
 function exportExcel() {
-  const exportData = (filtered && filtered.length > 0) ? filtered : allRecs;
+  const exportData = _mainExportData();
   if (!exportData.length) { showToast('គ្មាន records', 'err'); return; }
 
-  const hn   = (document.getElementById('s-hn')?.value   || '').trim();
-  const wd   = (document.getElementById('s-ward')?.value || '').trim();
-  const dt   = (document.getElementById('s-date')?.value || '').trim();
-  const isFiltered = hn || wd || dt || activeDay !== 'all' || activeSpecial;
+  const isFiltered = _mainFilterActive();
   const label = isFiltered ? '_filtered' : '_all';
 
   const wb2 = XLSX.utils.book_new();
@@ -5307,7 +5361,7 @@ function getPrintValue(r, col) {
 function doPrintSelected() {
   const idxs = getSelectedPrintCols();
   if (!idxs.length) { showToast('សូមជ្រើសរើសយ៉ាងហោចណាស់ ១ ជួរឈរ', 'err'); return; }
-  const data = (filtered && filtered.length) ? filtered : allRecs;
+  const data = _mainExportData();
   if (!data.length) { showToast('គ្មាន records', 'err'); return; }
 
   const headers = idxs.map(i => THDRS[i]);
@@ -5348,7 +5402,7 @@ function doPrintSelected() {
 function doExportSelectedExcel() {
   const idxs = getSelectedPrintCols();
   if (!idxs.length) { showToast('សូមជ្រើសរើសយ៉ាងហោចណាស់ ១ ជួរឈរ', 'err'); return; }
-  const data = (filtered && filtered.length) ? filtered : allRecs;
+  const data = _mainExportData();
   if (!data.length) { showToast('គ្មាន records', 'err'); return; }
 
   const headers = ['#', ...idxs.map(i => THDRS[i])];
@@ -5916,7 +5970,11 @@ if (SB_URL && SB_URL !== 'https://eafafsasgootmplemioi.supabase.co' && SB_KEY) l
         <label style="font-size:10px;font-weight:700;letter-spacing:.8px;text-transform:uppercase;color:var(--muted);font-family:JetBrains Mono,monospace">🏥 Ward / ផ្នែក</label>
         <div style="display:flex;border:1.5px solid var(--border);border-radius:8px;overflow:hidden;background:white;transition:border-color .2s" onfocusin="this.style.borderColor='var(--red)'" onfocusout="this.style.borderColor='var(--border)'">
           <input type="text" id="s-ward" placeholder="Ward..." oninput="applyFilterDebounced()"
-            style="border:none;outline:none;padding:7px 11px;font-size:12px;font-family:Noto Sans Khmer,sans-serif;flex:1;background:transparent">
+            style="border:none;outline:none;padding:7px 11px;font-size:12px;font-family:Noto Sans Khmer,sans-serif;flex:1;min-width:0;background:transparent">
+        </div>
+        <div style="position:relative">
+          <button type="button" id="ward-multi-btn" onclick="toggleWardMulti(event)" title="ជ្រើសរើសផ្នែក ២-៣ ក្នុងពេលតែមួយ — Print/Excel នឹងមានតែផ្នែកដែលបានជ្រើស"
+            style="width:100%;text-align:left;border:1.5px solid var(--border);border-radius:8px;padding:6px 11px;font-size:12px;font-weight:700;cursor:pointer;font-family:inherit;white-space:nowrap;overflow:hidden;text-overflow:ellipsis">☑️ ជ្រើសច្រើនផ្នែក ▾</button>
         </div>
       </div>
       <!-- Search Date -->
