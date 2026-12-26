@@ -1511,6 +1511,39 @@ document.addEventListener('DOMContentLoaded', function() {
     });
   });
 });
+// ── Same blood-bag code typed in two Bags of one record → alert ──
+function _bagCodeDup(prefix) {   // prefix: 'f_blood_code' (Data Entry) or 'edit_blood_code' (Edit Record)
+  var seen = {};
+  var sfxs = ['','_2','_3','_4','_5','_6','_7'];
+  for (var i = 0; i < sfxs.length; i++) {
+    var el = document.getElementById(prefix + sfxs[i]);
+    var v = el ? String(el.value || '').trim().toUpperCase() : '';
+    if (!v) continue;
+    if (seen[v] !== undefined) return { code: el.value.trim(), a: seen[v] + 1, b: i + 1, el: el };
+    seen[v] = i;
+  }
+  return null;
+}
+function _bagCodeDupMsg(d) { return '⛔ លេខកូដសាក់ឈាម ' + d.code + ' ជាន់គ្នា (Bag ' + d.a + ' និង Bag ' + d.b + ')\nសូមពិនិត្យ និងជៀសវាងលេខកូដជាន់គ្នា'; }
+document.addEventListener('change', function(ev) {
+  var t = ev.target;
+  if (!t || !t.id) return;
+  var m = /^(f_blood_code|edit_blood_code)(_[2-7])?$/.exec(t.id);
+  if (!m) return;
+  var d = _bagCodeDup(m[1]);
+  if (d && d.el === t) {
+    t.style.borderColor = 'var(--red)';
+    alert(_bagCodeDupMsg(d));
+    t.value = '';
+    t.style.borderColor = '';
+    t.focus();
+  }
+});
+document.addEventListener('input', function(ev) {
+  var t = ev.target;
+  if (t && t.id && /^(f_blood_code|edit_blood_code)(_[2-7])?$/.test(t.id)) t.style.borderColor = '';
+});
+
 function bagUsedChange(chk, sfx) {
   // Style the label
   const lbl = document.getElementById('lbl_used' + sfx);
@@ -1947,6 +1980,9 @@ async function saveRecord() {
 
   const diagEl = document.getElementById('f_diagnosis');
   if (!diagEl?.value?.trim()) { flagErr(diagEl, 'សូមបញ្ចូល រោគវិនិច្ឆ័យ'); return false; }
+
+  var _dupB = _bagCodeDup('f_blood_code');
+  if (_dupB) { flagErr(_dupB.el, 'លេខកូដសាក់ឈាម ' + _dupB.code + ' ជាន់គ្នា (Bag ' + _dupB.a + ' / Bag ' + _dupB.b + ')'); alert(_bagCodeDupMsg(_dupB)); return false; }
 
   const hbEl = document.getElementById('f_hb');
   if (!hbEl?.value?.trim()) { flagErr(hbEl, 'សូមបញ្ចូល Hb (g/dL)'); return false; }
@@ -5063,6 +5099,8 @@ function editCalc() {
 }
 
 async function saveEdit() {
+  var _dupE = _bagCodeDup('edit_blood_code');
+  if (_dupE) { alert(_bagCodeDupMsg(_dupE)); _dupE.el.focus(); return; }
   // Format: Hb needs its decimal point (7.2), Ht is at most 2 digits (21). Only a value that was CHANGED
   // is judged — an older record with a legacy value (e.g. Hb "8") can still be edited for something else.
   var _hbE = document.querySelector('#editBody [data-key="hb"]'), _htE = document.querySelector('#editBody [data-key="ht"]');
