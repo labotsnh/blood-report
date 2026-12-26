@@ -184,10 +184,20 @@ body{font-family:Noto Sans Khmer,sans-serif;background:var(--bg);color:var(--tex
 #pg-main .card input[type=text],#pg-main .card input[type=date]{font-size:14px !important;font-weight:600;color:#0F172A}
 #pg-main #ward-multi-btn{font-size:13px !important;font-weight:800}
 .bag-row .fg .fld label{white-space:nowrap}
-.bag-row .fg .fld:first-child{grid-column:span 2}
+.bag-row .fg .fld:first-child,.bag-row .eg-bag > .fld:first-child{grid-column:span 3}
+.bag-row .eg-bag .fld label{white-space:nowrap}
 .bag-row input:disabled{background:#EEF2F6;cursor:not-allowed;opacity:.65}
 .taker-locked{cursor:not-allowed}
 .bag-row .fg .fld input[type=text]{min-width:0}
+.lab-chips{display:flex;flex-wrap:wrap;gap:6px;align-items:center;margin-top:6px}
+.lab-chips:empty{display:none}
+.lab-chips-t{font-size:11px;font-weight:800;color:#64748B;flex-basis:100%}
+.bag-row .fld:has(> .lab-chips){grid-column:span 3}
+.lab-chip{border:none;cursor:pointer;font-family:JetBrains Mono,monospace;font-size:13px;font-weight:800;color:#0C4A6E;padding:6px 12px;border-radius:999px;
+  background:linear-gradient(145deg,#F4F7FB,#E3EAF3);box-shadow:3px 3px 7px rgba(140,156,182,.55),-3px -3px 7px #fff;transition:all .12s}
+.lab-chip:hover{transform:translateY(-1px)}
+.lab-chip:active{box-shadow:inset 2px 2px 5px rgba(140,156,182,.6),inset -2px -2px 5px #fff}
+.lab-chip.on{background:linear-gradient(145deg,#0369A1,#0C4A6E);color:#fff !important;box-shadow:inset 2px 2px 5px rgba(0,0,0,.3)}
 #editModal .fld label{font-size:14.5px;font-weight:800;color:#0F172A;letter-spacing:.3px;margin-bottom:3px}
 #editModal .fld input,#editModal .fld select,#editModal .fld textarea{font-size:15px;font-weight:600;color:#0F172A}
 .fld .req{color:var(--red)}
@@ -1033,10 +1043,10 @@ const MAX_BAGS = 7;
 const BAG_SFXS = ['','_2','_3','_4','_5','_6','_7'];
 
 function grpOptsHtml() {
-  return '<option value="">-- ជ្រើស --</option><option>A Pos</option><option>A Neg</option><option>B Pos</option><option>B Neg</option><option>O Pos</option><option>O Neg</option><option>AB Pos</option><option>AB Neg</option>';
+  return '<option value="">-- ជ្រើស --</option><optgroup label="🔴 Rh Pos"><option>A Pos</option><option>B Pos</option><option>O Pos</option><option>AB Pos</option></optgroup><optgroup label="🔵 Rh Neg"><option>A Neg</option><option>B Neg</option><option>O Neg</option><option>AB Neg</option></optgroup>';
 }
 function typeOptsHtml() {
-  return '<option value="">-- ជ្រើស --</option><option value="WB">WB</option><option value="RC">RC</option><option value="PL">PL</option><option value="FFP">FFP</option>';
+  return '<option value="">-- ជ្រើស --</option><option value="RC">RC</option><option value="FFP">FFP</option><option value="WB">WB</option><option value="PL">PL</option>';
 }
 
 // Suggests Bag codes from 📦 ស្តុក that match the selected Group/Rh + ប្រភេទ, soonest-expiry
@@ -1154,7 +1164,7 @@ function addBagRow() {
       <button type="button" onclick="removeSingleBag('${sfx}')"
         style="margin-left:auto;padding:3px 10px;border:1.5px solid var(--border);border-radius:6px;background:white;color:var(--muted);font-size:12px;cursor:pointer">✕</button>
     </div>
-    <div class="fg" style="grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:10px;align-items:end">
+    <div class="fg" style="grid-template-columns:repeat(auto-fill,minmax(118px,1fr));gap:10px;align-items:end">
       <div class="fld"><label>📋 លេខកូដ</label><input type="text" id="f_blood_code${sfx}" list="f_bagcode_dl${sfx}" oninput="autoFillBagExpiry('f_blood_code${sfx}','f_blood_exp${sfx}')" placeholder="${ph}"><datalist id="f_bagcode_dl${sfx}"></datalist></div>
       <div class="fld">
         <label style="color:var(--green)">✅ យកប្រើរួច</label>
@@ -1501,6 +1511,168 @@ function syncTakerLock() {
   });
 }
 document.addEventListener('DOMContentLoaded', function() { setTimeout(syncTakerLock, 0); });
+// Edit Record: Saline 25C / 37C / Anti.IGG / Come Check — ticking one ticks all four
+document.addEventListener('change', function(ev) {
+  var t = ev.target;
+  if (!t || !t.matches || !t.matches('#editBody input[data-key="s25"],#editBody input[data-key="s37"],#editBody input[data-key="anti"],#editBody input[data-key="come"]')) return;
+  if (!t.checked) return;
+  ['s25','s37','anti','come'].forEach(function(k) {
+    var el = document.querySelector('#editBody input[data-key="' + k + '"]');
+    if (!el) return;
+    el.checked = true;
+    var box = el.parentElement;
+    if (box) { box.style.background = 'var(--green2)'; var sp = box.querySelector('span'); if (sp) sp.textContent = '✓ ok'; }
+  });
+});
+// Saline 25C / 37C / Anti.IGG / Come Chk: ticking any one ticks all four (un-ticking affects only that box)
+document.addEventListener('DOMContentLoaded', function() {
+  var ids = ['f_s25','f_s37','f_anti','f_come'];
+  ids.forEach(function(id) {
+    var el = document.getElementById(id);
+    if (el) el.addEventListener('change', function() {
+      if (el.checked) ids.forEach(function(o) { var x = document.getElementById(o); if (x) x.checked = true; });
+    });
+  });
+});
+// ── Same blood-bag code typed in two Bags of one record → alert ──
+function _bagCodeDup(prefix) {   // prefix: 'f_blood_code' (Data Entry) or 'edit_blood_code' (Edit Record)
+  var seen = {};
+  var sfxs = ['','_2','_3','_4','_5','_6','_7'];
+  for (var i = 0; i < sfxs.length; i++) {
+    var el = document.getElementById(prefix + sfxs[i]);
+    var v = el ? String(el.value || '').trim().toUpperCase() : '';
+    if (!v) continue;
+    if (seen[v] !== undefined) return { code: el.value.trim(), a: seen[v] + 1, b: i + 1, el: el };
+    seen[v] = i;
+  }
+  return null;
+}
+function _bagCodeDupMsg(d) { return '⛔ លេខកូដសាក់ឈាម ' + d.code + ' ជាន់គ្នា (Bag ' + d.a + ' និង Bag ' + d.b + ')\nសូមពិនិត្យ និងជៀសវាងលេខកូដជាន់គ្នា'; }
+document.addEventListener('change', function(ev) {
+  var t = ev.target;
+  if (!t || !t.id) return;
+  var m = /^(f_blood_code|edit_blood_code)(_[2-7])?$/.exec(t.id);
+  if (!m) return;
+  var d = _bagCodeDup(m[1]);
+  if (d && d.el === t) {
+    t.style.borderColor = 'var(--red)';
+    alert(_bagCodeDupMsg(d));
+    t.value = '';
+    t.style.borderColor = '';
+    t.focus();
+  }
+});
+document.addEventListener('input', function(ev) {
+  var t = ev.target;
+  if (t && t.id && /^(f_blood_code|edit_blood_code)(_[2-7])?$/.test(t.id)) t.style.borderColor = '';
+});
+
+// ── មូលហេតុ: dropdown of reasons written before (from saved records + this browser's own history) ──
+function _reasonHistory() { try { return JSON.parse(localStorage.getItem('tsnhl_reasons') || '[]'); } catch (e) { return []; } }
+function _rememberReason(v) {
+  v = String(v || '').trim();
+  if (!v) return;
+  try {
+    var h = _reasonHistory().filter(function(x) { return x !== v; });
+    h.unshift(v);
+    localStorage.setItem('tsnhl_reasons', JSON.stringify(h.slice(0, 100)));
+  } catch (e) {}
+  reasonListRefresh();
+}
+function reasonListRefresh() {
+  var dl = document.getElementById('reason_dl');
+  if (!dl) { dl = document.createElement('datalist'); dl.id = 'reason_dl'; document.body.appendChild(dl); }
+  var cnt = {};
+  (typeof allRecs !== 'undefined' ? allRecs : []).forEach(function(r) {
+    var v = String(r.reason || '').trim();
+    if (v && v !== '-') cnt[v] = (cnt[v] || 0) + 1;
+  });
+  var list = Object.keys(cnt).sort(function(a, b) { return cnt[b] - cnt[a]; });   // most used first
+  _reasonHistory().forEach(function(v) { if (list.indexOf(v) < 0) list.push(v); });
+  dl.innerHTML = list.slice(0, 200).map(function(v) { return '<option value="' + String(v).replace(/&/g,'&amp;').replace(/"/g,'&quot;').replace(/</g,'&lt;') + '"></option>'; }).join('');
+}
+function _reasonOpen(el) { try { if (!el.value && el.showPicker) el.showPicker(); } catch (e) {} }
+document.addEventListener('DOMContentLoaded', function() { reasonListRefresh(); });
+
+// ── បុគ្គលិក-LAB quick picks: the 6 codes used most often shown as one-tap chips under each staff dropdown ──
+var _LAB_FAMILIES = {
+  taker: { fields: function(r) { var o = []; ['','_2','_3','_4','_5','_6','_7'].forEach(function(x) { o.push(r['bag_lab_staff'+x]); }); return o; } },
+  back:  { fields: function(r) { var o = []; ['','_2','_3','_4','_5','_6','_7'].forEach(function(x) { o.push(r['bag_back_lab'+x]); }); return o; } },
+  xm:    { fields: function(r) { return [r.xmatch_staff]; } }
+};
+function _labFamilyOf(el) {
+  var k = (el.id || '') + '|' + (el.getAttribute('data-key') || '');
+  if (/f_bag_lab_staff|bag_lab_staff/.test(k)) return 'taker';
+  if (/f_back_lab|bag_back_lab/.test(k)) return 'back';
+  if (/xmatch_staff/.test(k)) return 'xm';
+  return '';
+}
+function _labUse() { try { return JSON.parse(localStorage.getItem('tsnhl_labuse') || '{}'); } catch (e) { return {}; } }
+function _labBump(fam, v) {
+  if (!v) return;
+  try { var u = _labUse(); u[fam] = u[fam] || {}; u[fam][v] = (u[fam][v] || 0) + 1; localStorage.setItem('tsnhl_labuse', JSON.stringify(u)); } catch (e) {}
+}
+function _labTop(fam) {
+  var cnt = {};
+  (typeof allRecs !== 'undefined' ? allRecs : []).forEach(function(r) {
+    _LAB_FAMILIES[fam].fields(r).forEach(function(v) { v = String(v || '').trim(); if (v && v !== '-') cnt[v] = (cnt[v] || 0) + 1; });
+  });
+  var loc = _labUse()[fam] || {};
+  Object.keys(loc).forEach(function(v) { cnt[v] = (cnt[v] || 0) + loc[v]; });
+  return Object.keys(cnt).sort(function(a, b) { return cnt[b] - cnt[a]; }).slice(0, 6);
+}
+function _labChipsFor(el) {
+  var fam = _labFamilyOf(el);
+  if (!fam) return;
+  var box = el._labBox;
+  if (!box) {
+    box = document.createElement('div');
+    box.className = 'lab-chips';
+    el.insertAdjacentElement('afterend', box);
+    el._labBox = box;
+    el.addEventListener('change', function() { _labBump(fam, el.value); _labPaint(el); });
+    el.addEventListener('input', function() { _labPaint(el); });
+  }
+  var top = _labTop(fam);
+  box.innerHTML = top.length ? '<span class="lab-chips-t">⭐ ប្រើញឹកញាប់៖</span>' + top.map(function(v) {
+    return '<button type="button" class="lab-chip" data-v="' + String(v).replace(/"/g, '&quot;') + '">' + String(v).replace(/</g, '&lt;') + '</button>';
+  }).join('') : '';
+  box.onclick = function(ev) {
+    var b = ev.target.closest && ev.target.closest('.lab-chip');
+    if (!b || el.disabled) return;
+    var v = b.getAttribute('data-v');
+    el.value = v;
+    if (el.tagName === 'SELECT' && el.value !== v) {   // code not in the dropdown yet → add it
+      var o = document.createElement('option'); o.value = v; o.textContent = v; el.appendChild(o); el.value = v;
+    }
+    el.dispatchEvent(new Event('input', { bubbles: true }));
+    el.dispatchEvent(new Event('change', { bubbles: true }));
+  };
+  _labPaint(el);
+}
+function _labPaint(el) {
+  if (!el._labBox) return;
+  el._labBox.querySelectorAll('.lab-chip').forEach(function(b) { b.classList.toggle('on', b.getAttribute('data-v') === el.value); });
+}
+var _labSel = 'select[id^="f_bag_lab_staff"],select[id^="f_back_lab"],select#f_xmatch_staff,select[data-key^="bag_lab_staff"],select[data-key^="bag_back_lab"],input[data-key="xmatch_staff"]';
+var _labTimer = null;
+function labChipsRefresh() {
+  document.querySelectorAll(_labSel).forEach(_labChipsFor);
+}
+function _labSchedule() { clearTimeout(_labTimer); _labTimer = setTimeout(labChipsRefresh, 60); }
+document.addEventListener('DOMContentLoaded', function() {
+  labChipsRefresh();
+  new MutationObserver(function(muts) {
+    for (var i = 0; i < muts.length; i++) {
+      var added = muts[i].addedNodes;
+      for (var j = 0; j < added.length; j++) {
+        var n = added[j];
+        if (n.nodeType === 1 && ((n.matches && n.matches(_labSel)) || (n.querySelector && n.querySelector(_labSel)))) { _labSchedule(); return; }
+      }
+    }
+  }).observe(document.body, { childList: true, subtree: true });
+});
+
 function bagUsedChange(chk, sfx) {
   // Style the label
   const lbl = document.getElementById('lbl_used' + sfx);
@@ -1937,6 +2109,9 @@ async function saveRecord() {
 
   const diagEl = document.getElementById('f_diagnosis');
   if (!diagEl?.value?.trim()) { flagErr(diagEl, 'សូមបញ្ចូល រោគវិនិច្ឆ័យ'); return false; }
+
+  var _dupB = _bagCodeDup('f_blood_code');
+  if (_dupB) { flagErr(_dupB.el, 'លេខកូដសាក់ឈាម ' + _dupB.code + ' ជាន់គ្នា (Bag ' + _dupB.a + ' / Bag ' + _dupB.b + ')'); alert(_bagCodeDupMsg(_dupB)); return false; }
 
   const hbEl = document.getElementById('f_hb');
   if (!hbEl?.value?.trim()) { flagErr(hbEl, 'សូមបញ្ចូល Hb (g/dL)'); return false; }
@@ -2392,7 +2567,7 @@ setInterval(function() {
   if (document.getElementById('pg-daily')?.classList.contains('active') || document.getElementById('pg-stock')?.classList.contains('active')) loadStock(true);
 }, 60000);
 var NEAR_EXPIRY_DAYS = 10;   // batches expiring within this many days raise the near-expiry alerts
-var STOCK_GRPS = ['A Pos','A Neg','B Pos','B Neg','O Pos','O Neg','AB Pos','AB Neg'];
+var STOCK_GRPS = ['A Pos','B Pos','O Pos','AB Pos','A Neg','B Neg','O Neg','AB Neg'];
 var STOCK_TYPES = ['RC','FFP','WB','PL'];
 var STOCK_GRP_COLOR = { 'A Pos':'#DC2626','A Neg':'#F97316','B Pos':'#2563EB','B Neg':'#06B6D4','AB Pos':'#7C3AED','AB Neg':'#EC4899','O Pos':'#059669','O Neg':'#CA8A04' };
 
@@ -3132,8 +3307,8 @@ function stockSearchClear() {
 
 // ── Receive new stock ──
 var _receiveRows = []; // [{code, grp, type, expiry, received, qty}]
-var _GRP_OPTS = ['A Pos','A Neg','B Pos','B Neg','O Pos','O Neg','AB Pos','AB Neg'];
-var _TYPE_OPTS = ['WB','RC','PL','FFP'];
+var _GRP_OPTS = ['A Pos','B Pos','O Pos','AB Pos','A Neg','B Neg','O Neg','AB Neg'];
+var _TYPE_OPTS = ['RC','FFP','WB','PL'];
 
 function _rsBlankRow(prefill) {
   return Object.assign({ code:'', grp:'', type:'', expiry:'', received:_nowLocalDT(), qty:1 }, prefill || {});
@@ -3944,6 +4119,8 @@ async function loadRecords() {
   try {
     allRecs = await sbSelect();
     allRecs = allRecs.filter(r => !r.deleted_at); // hide soft-deleted records from main view
+    try { reasonListRefresh(); } catch (e) {}
+    try { labChipsRefresh(); } catch (e) {}
     const sheets = [...new Set(allRecs.map(r => r.sheet))];
     if (!_autoMonthDone) {
       _autoMonthDone = true;
@@ -4435,8 +4612,10 @@ function buildEditForm(r) {
     return list.map(s=>`<option value="${s}" ${s===(v||'')?'selected':''}>${s||'-- ជ្រើស --'}</option>`).join('');
   }
   function grpOpts(v) {
-    return ['','A Pos','A Neg','B Pos','B Neg','O Pos','O Neg','AB Pos','AB Neg']
-      .map(o=>`<option value="${o}" ${o===(v||'')?'selected':''}>${o||'-- ជ្រើស --'}</option>`).join('');
+    const _o = o => `<option value="${o}" ${o===(v||'')?'selected':''}>${o||'-- ជ្រើស --'}</option>`;
+    return _o('') + '<optgroup label="🔴 Rh Pos">' + ['A Pos','B Pos','O Pos','AB Pos'].map(_o).join('') + '</optgroup>'
+      + '<optgroup label="🔵 Rh Neg">' + ['A Neg','B Neg','O Neg','AB Neg'].map(_o).join('') + '</optgroup>'
+      + ((v && ['A Pos','B Pos','O Pos','AB Pos','A Neg','B Neg','O Neg','AB Neg'].indexOf(v) < 0) ? _o(v) : '');
   }
   function wardOpts(v) {
     var custom = (typeof allWards !== 'undefined' && allWards.length) ? allWards.map(function(w){ return w.name; }) : [];
@@ -4445,7 +4624,7 @@ function buildEditForm(r) {
       .map(o=>`<option value="${o}" ${o===(v||'')?'selected':''}>${o||'-- ជ្រើស --'}</option>`).join('');
   }
   function typeOpts(v) {
-    return [['','-- ជ្រើស --'],['WB','WB'],['RC','RC'],['PL','PL'],['FFP','FFP']]
+    return [['','-- ជ្រើស --'],['RC','RC'],['FFP','FFP'],['WB','WB'],['PL','PL']]
       .map(([val,lbl])=>`<option value="${val}" ${val===(v||'')?'selected':''}>${lbl}</option>`).join('');
   }
   function secDiv(icon, label, color) {
@@ -4493,7 +4672,7 @@ function buildEditForm(r) {
         ${n > 1 ? `<button type="button" onclick="editRemoveBag('${sfx}')"
           style="margin-left:auto;padding:3px 10px;border:1.5px solid var(--border);border-radius:6px;background:white;color:var(--muted);font-size:12px;cursor:pointer;font-weight:600">✕ លុប</button>` : ''}
       </div>
-      <div style="display:grid;grid-template-columns:1.8fr 140px 1fr 1fr 1fr 1fr 1fr 1fr;gap:12px;align-items:end">
+      <div class="eg-bag" style="display:grid;grid-template-columns:repeat(auto-fill,minmax(118px,1fr));gap:10px;align-items:end">
         <div class="fld"><label>📋 លេខកូដ</label>
           <input type="text" id="edit_blood_code${sfx}" data-key="blood_code${sfx}" value="${eH(code)}" list="edit_bagcode_dl${sfx}" oninput="autoFillBagExpiry('edit_blood_code${sfx}','edit_blood_exp${sfx}')"
             style="border:2px solid var(--border);border-radius:9px;padding:11px 14px;font-size:15px;font-weight:800;width:100%;font-family:JetBrains Mono,monospace;outline:none;letter-spacing:.5px"
@@ -4741,7 +4920,7 @@ function buildEditForm(r) {
   <div style="margin-top:12px">
     <div class="fld">
       <label id="edit_reason_label" style="color:${r.cannot_return?'var(--red)':'var(--muted)'}">📝 មូលហេតុ ${r.cannot_return?'<span style=\"color:var(--red);font-weight:900\">* (ត្រូវបំពេញ)</span>':''}</label>
-      <input type="text" data-key="reason" id="edit_reason_input" value="${eH(String(r.reason??''))}"
+      <input type="text" data-key="reason" id="edit_reason_input" list="reason_dl" autocomplete="off" onchange="_rememberReason(this.value)" value="${eH(String(r.reason??''))}"
         style="border:2px solid ${r.cannot_return?'var(--red)':'var(--border)'};border-radius:9px;padding:11px 14px;font-size:14px;font-weight:500;width:100%;font-family:Noto Sans Khmer,sans-serif;outline:none;transition:all .2s"
         placeholder="${r.cannot_return?'* សូមបំពេញមូលហេតុ...':'មូលហេតុ...'}"
         onfocus="this.style.borderColor='var(--red)'" onblur="this.style.borderColor=document.getElementById('edit_cannot_return_cb')?.checked?'var(--red)':'var(--border)'">
@@ -4879,7 +5058,7 @@ function editAddBag() {
       'Bag ' + n +
       '<button type="button" onclick="editRemoveBag(\'' + sfx + '\')" style="margin-left:auto;padding:3px 10px;border:1.5px solid var(--border);border-radius:6px;background:white;color:var(--muted);font-size:12px;cursor:pointer;font-weight:600">✕ លុប</button>' +
     '</div>' +
-    '<div style="display:grid;grid-template-columns:1.8fr 140px 140px 1fr 1fr 1fr 1fr 1fr 1fr;gap:12px;align-items:end">' +
+    '<div class="eg-bag" style="display:grid;grid-template-columns:repeat(auto-fill,minmax(118px,1fr));gap:10px;align-items:end">' +
       '<div class="fld"><label>📋 លេខកូដ</label>' +
         '<input type="text" id="edit_blood_code' + sfx + '" data-key="blood_code' + sfx + '" list="edit_bagcode_dl' + sfx + '" oninput="autoFillBagExpiry(\'edit_blood_code' + sfx + '\',\'edit_blood_exp' + sfx + '\')" style="border:2px solid var(--border);border-radius:9px;padding:11px 14px;font-size:15px;font-weight:800;width:100%;font-family:JetBrains Mono,monospace;outline:none;letter-spacing:.5px" placeholder="e.g. 2026...">' +
         '<datalist id="edit_bagcode_dl' + sfx + '"></datalist>' +
@@ -4897,10 +5076,10 @@ function editAddBag() {
         '</label>' +
       '</div>' +
       '<div class="fld"><label>🩸 Group / Rh</label>' +
-        '<select id="edit_grp' + sfx + '" data-key="grp' + sfx + '" onchange="updateBagCodeSuggestions(\'edit_grp' + sfx + '\',\'edit_blood_type' + sfx + '\',\'edit_bagcode_dl' + sfx + '\')" style="border:2px solid var(--border);border-radius:9px;padding:11px 14px;font-size:14px;width:100%;font-family:Noto Sans Khmer,sans-serif;cursor:pointer;outline:none"><option value="">-- ជ្រើស --</option><option>A Pos</option><option>A Neg</option><option>B Pos</option><option>B Neg</option><option>O Pos</option><option>O Neg</option><option>AB Pos</option><option>AB Neg</option></select>' +
+        '<select id="edit_grp' + sfx + '" data-key="grp' + sfx + '" onchange="updateBagCodeSuggestions(\'edit_grp' + sfx + '\',\'edit_blood_type' + sfx + '\',\'edit_bagcode_dl' + sfx + '\')" style="border:2px solid var(--border);border-radius:9px;padding:11px 14px;font-size:14px;width:100%;font-family:Noto Sans Khmer,sans-serif;cursor:pointer;outline:none"><option value="">-- ជ្រើស --</option><optgroup label="🔴 Rh Pos"><option>A Pos</option><option>B Pos</option><option>O Pos</option><option>AB Pos</option></optgroup><optgroup label="🔵 Rh Neg"><option>A Neg</option><option>B Neg</option><option>O Neg</option><option>AB Neg</option></optgroup></select>' +
       '</div>' +
       '<div class="fld"><label>💉 ប្រភេទ</label>' +
-        '<select id="edit_blood_type' + sfx + '" data-key="blood_type' + sfx + '" onchange="updateBagCodeSuggestions(\'edit_grp' + sfx + '\',\'edit_blood_type' + sfx + '\',\'edit_bagcode_dl' + sfx + '\')" style="border:2px solid var(--border);border-radius:9px;padding:11px 14px;font-size:14px;width:100%;font-family:Noto Sans Khmer,sans-serif;cursor:pointer;outline:none"><option value="">-- ជ្រើស --</option><option value="WB">WB</option><option value="RC">RC</option><option value="PL">PL</option><option value="FFP">FFP</option></select>' +
+        '<select id="edit_blood_type' + sfx + '" data-key="blood_type' + sfx + '" onchange="updateBagCodeSuggestions(\'edit_grp' + sfx + '\',\'edit_blood_type' + sfx + '\',\'edit_bagcode_dl' + sfx + '\')" style="border:2px solid var(--border);border-radius:9px;padding:11px 14px;font-size:14px;width:100%;font-family:Noto Sans Khmer,sans-serif;cursor:pointer;outline:none"><option value="">-- ជ្រើស --</option><option value="RC">RC</option><option value="FFP">FFP</option><option value="WB">WB</option><option value="PL">PL</option></select>' +
       '</div>' +
       '<div class="fld"><label>📅 ថ្ងៃផុត</label>' +
         '<input type="date" id="edit_blood_exp' + sfx + '" data-key="blood_exp' + sfx + '" style="border:2px solid var(--border);border-radius:9px;padding:11px 14px;font-size:14px;width:100%;font-family:Noto Sans Khmer,sans-serif;outline:none">' +
@@ -5051,6 +5230,8 @@ function editCalc() {
 }
 
 async function saveEdit() {
+  var _dupE = _bagCodeDup('edit_blood_code');
+  if (_dupE) { alert(_bagCodeDupMsg(_dupE)); _dupE.el.focus(); return; }
   // Format: Hb needs its decimal point (7.2), Ht is at most 2 digits (21). Only a value that was CHANGED
   // is judged — an older record with a legacy value (e.g. Hb "8") can still be edited for something else.
   var _hbE = document.querySelector('#editBody [data-key="hb"]'), _htE = document.querySelector('#editBody [data-key="ht"]');
@@ -5802,7 +5983,7 @@ if (SB_URL && SB_URL !== 'https://eafafsasgootmplemioi.supabase.co' && SB_KEY) l
             <span>1</span>
             Bag 1 (ដំបូង)
           </div>
-          <div class="fg" style="grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:10px;align-items:end">
+          <div class="fg" style="grid-template-columns:repeat(auto-fill,minmax(118px,1fr));gap:10px;align-items:end">
             <div class="fld">
               <label>📋 លេខកូដ សាក់ឈាម</label>
               <input type="text" id="f_blood_code" list="f_bagcode_dl" oninput="autoFillBagExpiry('f_blood_code','f_blood_exp')" placeholder="e.g. 20261234">
@@ -5830,11 +6011,11 @@ if (SB_URL && SB_URL !== 'https://eafafsasgootmplemioi.supabase.co' && SB_KEY) l
             </div>
             <div class="fld">
               <label>🩸 Group / Rh</label>
-              <select id="f_group" onchange="updateBagCodeSuggestions('f_group','f_blood_type','f_bagcode_dl')"><option value="">-- ជ្រើស --</option><option>A Pos</option><option>A Neg</option><option>B Pos</option><option>B Neg</option><option>O Pos</option><option>O Neg</option><option>AB Pos</option><option>AB Neg</option></select>
+              <select id="f_group" onchange="updateBagCodeSuggestions('f_group','f_blood_type','f_bagcode_dl')"><option value="">-- ជ្រើស --</option><optgroup label="🔴 Rh Pos"><option>A Pos</option><option>B Pos</option><option>O Pos</option><option>AB Pos</option></optgroup><optgroup label="🔵 Rh Neg"><option>A Neg</option><option>B Neg</option><option>O Neg</option><option>AB Neg</option></optgroup></select>
             </div>
             <div class="fld">
               <label>💉 ប្រភេទ</label>
-              <select id="f_blood_type" onchange="updateBagCodeSuggestions('f_group','f_blood_type','f_bagcode_dl')"><option value="">-- ជ្រើស --</option><option value="WB">WB</option><option value="RC">RC</option><option value="PL">PL</option><option value="FFP">FFP</option></select>
+              <select id="f_blood_type" onchange="updateBagCodeSuggestions('f_group','f_blood_type','f_bagcode_dl')"><option value="">-- ជ្រើស --</option><option value="RC">RC</option><option value="FFP">FFP</option><option value="WB">WB</option><option value="PL">PL</option></select>
             </div>
             <div class="fld">
               <label>📅 ថ្ងៃផុតកំណត់</label>
@@ -6035,7 +6216,7 @@ if (SB_URL && SB_URL !== 'https://eafafsasgootmplemioi.supabase.co' && SB_KEY) l
       <div class="fg g3" style="margin-top:11px">
         <div class="fld cs2">
           <label id="f_reason_label">📝 មូលហេតុ</label>
-          <input type="text" id="f_reason" placeholder="មូលហេតុ..."
+          <input type="text" id="f_reason" list="reason_dl" autocomplete="off" onfocus="_reasonOpen(this)" onchange="_rememberReason(this.value)" placeholder="មូលហេតុ... (ជ្រើស ឬ វាយថ្មី)"
             style="border:1.5px solid var(--border);border-radius:8px;padding:9px 12px;font-size:13px;font-family:Noto Sans Khmer,sans-serif;width:100%;outline:none;transition:all .2s">
         </div>
       </div>
