@@ -1036,7 +1036,7 @@ function grpOptsHtml() {
   return '<option value="">-- ជ្រើស --</option><optgroup label="🔴 Rh Pos"><option>A Pos</option><option>B Pos</option><option>O Pos</option><option>AB Pos</option></optgroup><optgroup label="🔵 Rh Neg"><option>A Neg</option><option>B Neg</option><option>O Neg</option><option>AB Neg</option></optgroup>';
 }
 function typeOptsHtml() {
-  return '<option value="">-- ជ្រើស --</option><option value="WB">WB</option><option value="RC">RC</option><option value="PL">PL</option><option value="FFP">FFP</option>';
+  return '<option value="">-- ជ្រើស --</option><option value="RC">RC</option><option value="FFP">FFP</option><option value="WB">WB</option><option value="PL">PL</option>';
 }
 
 // Suggests Bag codes from 📦 ស្តុក that match the selected Group/Rh + ប្រភេទ, soonest-expiry
@@ -3133,7 +3133,7 @@ function stockSearchClear() {
 // ── Receive new stock ──
 var _receiveRows = []; // [{code, grp, type, expiry, received, qty}]
 var _GRP_OPTS = ['A Pos','B Pos','O Pos','AB Pos','A Neg','B Neg','O Neg','AB Neg'];
-var _TYPE_OPTS = ['WB','RC','PL','FFP'];
+var _TYPE_OPTS = ['RC','FFP','WB','PL'];
 
 function _rsBlankRow(prefill) {
   return Object.assign({ code:'', grp:'', type:'', expiry:'', received:_nowLocalDT(), qty:1 }, prefill || {});
@@ -4447,7 +4447,7 @@ function buildEditForm(r) {
       .map(o=>`<option value="${o}" ${o===(v||'')?'selected':''}>${o||'-- ជ្រើស --'}</option>`).join('');
   }
   function typeOpts(v) {
-    return [['','-- ជ្រើស --'],['WB','WB'],['RC','RC'],['PL','PL'],['FFP','FFP']]
+    return [['','-- ជ្រើស --'],['RC','RC'],['FFP','FFP'],['WB','WB'],['PL','PL']]
       .map(([val,lbl])=>`<option value="${val}" ${val===(v||'')?'selected':''}>${lbl}</option>`).join('');
   }
   function secDiv(icon, label, color) {
@@ -4902,7 +4902,7 @@ function editAddBag() {
         '<select id="edit_grp' + sfx + '" data-key="grp' + sfx + '" onchange="updateBagCodeSuggestions(\'edit_grp' + sfx + '\',\'edit_blood_type' + sfx + '\',\'edit_bagcode_dl' + sfx + '\')" style="border:2px solid var(--border);border-radius:9px;padding:11px 14px;font-size:14px;width:100%;font-family:Noto Sans Khmer,sans-serif;cursor:pointer;outline:none"><option value="">-- ជ្រើស --</option><optgroup label="🔴 Rh Pos"><option>A Pos</option><option>B Pos</option><option>O Pos</option><option>AB Pos</option></optgroup><optgroup label="🔵 Rh Neg"><option>A Neg</option><option>B Neg</option><option>O Neg</option><option>AB Neg</option></optgroup></select>' +
       '</div>' +
       '<div class="fld"><label>💉 ប្រភេទ</label>' +
-        '<select id="edit_blood_type' + sfx + '" data-key="blood_type' + sfx + '" onchange="updateBagCodeSuggestions(\'edit_grp' + sfx + '\',\'edit_blood_type' + sfx + '\',\'edit_bagcode_dl' + sfx + '\')" style="border:2px solid var(--border);border-radius:9px;padding:11px 14px;font-size:14px;width:100%;font-family:Noto Sans Khmer,sans-serif;cursor:pointer;outline:none"><option value="">-- ជ្រើស --</option><option value="WB">WB</option><option value="RC">RC</option><option value="PL">PL</option><option value="FFP">FFP</option></select>' +
+        '<select id="edit_blood_type' + sfx + '" data-key="blood_type' + sfx + '" onchange="updateBagCodeSuggestions(\'edit_grp' + sfx + '\',\'edit_blood_type' + sfx + '\',\'edit_bagcode_dl' + sfx + '\')" style="border:2px solid var(--border);border-radius:9px;padding:11px 14px;font-size:14px;width:100%;font-family:Noto Sans Khmer,sans-serif;cursor:pointer;outline:none"><option value="">-- ជ្រើស --</option><option value="RC">RC</option><option value="FFP">FFP</option><option value="WB">WB</option><option value="PL">PL</option></select>' +
       '</div>' +
       '<div class="fld"><label>📅 ថ្ងៃផុត</label>' +
         '<input type="date" id="edit_blood_exp' + sfx + '" data-key="blood_exp' + sfx + '" style="border:2px solid var(--border);border-radius:9px;padding:11px 14px;font-size:14px;width:100%;font-family:Noto Sans Khmer,sans-serif;outline:none">' +
@@ -5836,7 +5836,7 @@ if (SB_URL && SB_URL !== 'https://eafafsasgootmplemioi.supabase.co' && SB_KEY) l
             </div>
             <div class="fld">
               <label>💉 ប្រភេទ</label>
-              <select id="f_blood_type" onchange="updateBagCodeSuggestions('f_group','f_blood_type','f_bagcode_dl')"><option value="">-- ជ្រើស --</option><option value="WB">WB</option><option value="RC">RC</option><option value="PL">PL</option><option value="FFP">FFP</option></select>
+              <select id="f_blood_type" onchange="updateBagCodeSuggestions('f_group','f_blood_type','f_bagcode_dl')"><option value="">-- ជ្រើស --</option><option value="RC">RC</option><option value="FFP">FFP</option><option value="WB">WB</option><option value="PL">PL</option></select>
             </div>
             <div class="fld">
               <label>📅 ថ្ងៃផុតកំណត់</label>
