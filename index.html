@@ -138,6 +138,12 @@ body{font-family:Noto Sans Khmer,sans-serif;background:var(--bg);color:var(--tex
   box-shadow:0 0 0 2.5px rgba(15,23,42,.32),0 5px 0 2.5px rgba(15,23,42,.30),0 10px 16px rgba(0,0,0,.22),inset 0 2px 0 rgba(255,255,255,.5),inset 0 -3px 0 rgba(0,0,0,.18);
   transform:translateY(-2px);margin-bottom:6px}
 .sec-div{margin:30px 0 20px}
+.sec-panel{--pc:#CBD5E1;--pb:#F8FAFC;margin:34px 0 26px;padding:6px 22px 22px;border-radius:20px;border:2.5px solid var(--pc);
+  background:linear-gradient(180deg,var(--pb) 0%,#fff 70%);
+  box-shadow:0 0 0 2.5px rgba(15,23,42,.14),0 7px 0 2.5px var(--pc),0 16px 26px rgba(0,0,0,.14),inset 0 2px 0 #fff}
+.sec-panel .sec-div{margin:-20px 0 18px}
+.sp-gold{--pc:#D97706;--pb:#FFF7E6}
+.sp-green{--pc:#059669;--pb:#ECFDF5}
 .sec-line{height:3px !important;border-radius:3px;background:linear-gradient(180deg,rgba(15,23,42,.18),rgba(255,255,255,.9)) !important;box-shadow:0 1px 2px rgba(0,0,0,.12)}
 .sec-line{flex:1;height:1.5px;background:var(--border)}
 
@@ -5887,6 +5893,7 @@ if (SB_URL && SB_URL !== 'https://eafafsasgootmplemioi.supabase.co' && SB_KEY) l
         </div>
       </div>
       <!-- S3: ការប្រើប្រាស់ -->
+      <div class="sec-panel sp-gold">
       <div class="sec-div">
         <span class="sec-lbl" style="background:var(--gold)">💊 ការប្រើប្រាស់សាកឈាម</span>
         <div class="sec-line"></div>
@@ -5904,7 +5911,9 @@ if (SB_URL && SB_URL !== 'https://eafafsasgootmplemioi.supabase.co' && SB_KEY) l
       <!-- Row 2: គ្រូពេទ្យ ថ្ងៃកាត់ចូល ចំនួនផ្តល់ Lab WARD ថ្ងៃចេញ -->
       
 
+      </div>
       <!-- S4: ត្រលប់ -->
+      <div class="sec-panel sp-green">
       <div class="sec-div">
         <span class="sec-lbl" style="background:var(--green)">🔄 ព័ត៌មានត្រលប់ / ផ្នែក</span>
         <div class="sec-line"></div>
@@ -5928,6 +5937,7 @@ if (SB_URL && SB_URL !== 'https://eafafsasgootmplemioi.supabase.co' && SB_KEY) l
           <input type="text" id="f_reason" placeholder="មូលហេតុ..."
             style="border:1.5px solid var(--border);border-radius:8px;padding:9px 12px;font-size:13px;font-family:Noto Sans Khmer,sans-serif;width:100%;outline:none;transition:all .2s">
         </div>
+      </div>
       </div>
 
       <div style="display:flex;gap:10px;margin-top:28px;justify-content:flex-end;padding-top:20px;border-top:1px solid var(--border)">
