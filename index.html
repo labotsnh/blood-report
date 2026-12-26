@@ -189,6 +189,15 @@ body{font-family:Noto Sans Khmer,sans-serif;background:var(--bg);color:var(--tex
 .bag-row input:disabled{background:#EEF2F6;cursor:not-allowed;opacity:.65}
 .taker-locked{cursor:not-allowed}
 .bag-row .fg .fld input[type=text]{min-width:0}
+.lab-chips{display:flex;flex-wrap:wrap;gap:6px;align-items:center;margin-top:6px}
+.lab-chips:empty{display:none}
+.lab-chips-t{font-size:11px;font-weight:800;color:#64748B;flex-basis:100%}
+.bag-row .fld:has(> .lab-chips){grid-column:span 3}
+.lab-chip{border:none;cursor:pointer;font-family:JetBrains Mono,monospace;font-size:13px;font-weight:800;color:#0C4A6E;padding:6px 12px;border-radius:999px;
+  background:linear-gradient(145deg,#F4F7FB,#E3EAF3);box-shadow:3px 3px 7px rgba(140,156,182,.55),-3px -3px 7px #fff;transition:all .12s}
+.lab-chip:hover{transform:translateY(-1px)}
+.lab-chip:active{box-shadow:inset 2px 2px 5px rgba(140,156,182,.6),inset -2px -2px 5px #fff}
+.lab-chip.on{background:linear-gradient(145deg,#0369A1,#0C4A6E);color:#fff !important;box-shadow:inset 2px 2px 5px rgba(0,0,0,.3)}
 #editModal .fld label{font-size:14.5px;font-weight:800;color:#0F172A;letter-spacing:.3px;margin-bottom:3px}
 #editModal .fld input,#editModal .fld select,#editModal .fld textarea{font-size:15px;font-weight:600;color:#0F172A}
 .fld .req{color:var(--red)}
@@ -1584,6 +1593,85 @@ function reasonListRefresh() {
 }
 function _reasonOpen(el) { try { if (!el.value && el.showPicker) el.showPicker(); } catch (e) {} }
 document.addEventListener('DOMContentLoaded', function() { reasonListRefresh(); });
+
+// ── បុគ្គលិក-LAB quick picks: the 6 codes used most often shown as one-tap chips under each staff dropdown ──
+var _LAB_FAMILIES = {
+  taker: { fields: function(r) { var o = []; ['','_2','_3','_4','_5','_6','_7'].forEach(function(x) { o.push(r['bag_lab_staff'+x]); }); return o; } },
+  back:  { fields: function(r) { var o = []; ['','_2','_3','_4','_5','_6','_7'].forEach(function(x) { o.push(r['bag_back_lab'+x]); }); return o; } },
+  xm:    { fields: function(r) { return [r.xmatch_staff]; } }
+};
+function _labFamilyOf(el) {
+  var k = (el.id || '') + '|' + (el.getAttribute('data-key') || '');
+  if (/f_bag_lab_staff|bag_lab_staff/.test(k)) return 'taker';
+  if (/f_back_lab|bag_back_lab/.test(k)) return 'back';
+  if (/xmatch_staff/.test(k)) return 'xm';
+  return '';
+}
+function _labUse() { try { return JSON.parse(localStorage.getItem('tsnhl_labuse') || '{}'); } catch (e) { return {}; } }
+function _labBump(fam, v) {
+  if (!v) return;
+  try { var u = _labUse(); u[fam] = u[fam] || {}; u[fam][v] = (u[fam][v] || 0) + 1; localStorage.setItem('tsnhl_labuse', JSON.stringify(u)); } catch (e) {}
+}
+function _labTop(fam) {
+  var cnt = {};
+  (typeof allRecs !== 'undefined' ? allRecs : []).forEach(function(r) {
+    _LAB_FAMILIES[fam].fields(r).forEach(function(v) { v = String(v || '').trim(); if (v && v !== '-') cnt[v] = (cnt[v] || 0) + 1; });
+  });
+  var loc = _labUse()[fam] || {};
+  Object.keys(loc).forEach(function(v) { cnt[v] = (cnt[v] || 0) + loc[v]; });
+  return Object.keys(cnt).sort(function(a, b) { return cnt[b] - cnt[a]; }).slice(0, 6);
+}
+function _labChipsFor(el) {
+  var fam = _labFamilyOf(el);
+  if (!fam) return;
+  var box = el._labBox;
+  if (!box) {
+    box = document.createElement('div');
+    box.className = 'lab-chips';
+    el.insertAdjacentElement('afterend', box);
+    el._labBox = box;
+    el.addEventListener('change', function() { _labBump(fam, el.value); _labPaint(el); });
+    el.addEventListener('input', function() { _labPaint(el); });
+  }
+  var top = _labTop(fam);
+  box.innerHTML = top.length ? '<span class="lab-chips-t">⭐ ប្រើញឹកញាប់៖</span>' + top.map(function(v) {
+    return '<button type="button" class="lab-chip" data-v="' + String(v).replace(/"/g, '&quot;') + '">' + String(v).replace(/</g, '&lt;') + '</button>';
+  }).join('') : '';
+  box.onclick = function(ev) {
+    var b = ev.target.closest && ev.target.closest('.lab-chip');
+    if (!b || el.disabled) return;
+    var v = b.getAttribute('data-v');
+    el.value = v;
+    if (el.tagName === 'SELECT' && el.value !== v) {   // code not in the dropdown yet → add it
+      var o = document.createElement('option'); o.value = v; o.textContent = v; el.appendChild(o); el.value = v;
+    }
+    el.dispatchEvent(new Event('input', { bubbles: true }));
+    el.dispatchEvent(new Event('change', { bubbles: true }));
+  };
+  _labPaint(el);
+}
+function _labPaint(el) {
+  if (!el._labBox) return;
+  el._labBox.querySelectorAll('.lab-chip').forEach(function(b) { b.classList.toggle('on', b.getAttribute('data-v') === el.value); });
+}
+var _labSel = 'select[id^="f_bag_lab_staff"],select[id^="f_back_lab"],select#f_xmatch_staff,select[data-key^="bag_lab_staff"],select[data-key^="bag_back_lab"],input[data-key="xmatch_staff"]';
+var _labTimer = null;
+function labChipsRefresh() {
+  document.querySelectorAll(_labSel).forEach(_labChipsFor);
+}
+function _labSchedule() { clearTimeout(_labTimer); _labTimer = setTimeout(labChipsRefresh, 60); }
+document.addEventListener('DOMContentLoaded', function() {
+  labChipsRefresh();
+  new MutationObserver(function(muts) {
+    for (var i = 0; i < muts.length; i++) {
+      var added = muts[i].addedNodes;
+      for (var j = 0; j < added.length; j++) {
+        var n = added[j];
+        if (n.nodeType === 1 && ((n.matches && n.matches(_labSel)) || (n.querySelector && n.querySelector(_labSel)))) { _labSchedule(); return; }
+      }
+    }
+  }).observe(document.body, { childList: true, subtree: true });
+});
 
 function bagUsedChange(chk, sfx) {
   // Style the label
@@ -4032,6 +4120,7 @@ async function loadRecords() {
     allRecs = await sbSelect();
     allRecs = allRecs.filter(r => !r.deleted_at); // hide soft-deleted records from main view
     try { reasonListRefresh(); } catch (e) {}
+    try { labChipsRefresh(); } catch (e) {}
     const sheets = [...new Set(allRecs.map(r => r.sheet))];
     if (!_autoMonthDone) {
       _autoMonthDone = true;
