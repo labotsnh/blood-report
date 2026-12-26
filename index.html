@@ -184,7 +184,8 @@ body{font-family:Noto Sans Khmer,sans-serif;background:var(--bg);color:var(--tex
 #pg-main .card input[type=text],#pg-main .card input[type=date]{font-size:14px !important;font-weight:600;color:#0F172A}
 #pg-main #ward-multi-btn{font-size:13px !important;font-weight:800}
 .bag-row .fg .fld label{white-space:nowrap}
-.bag-row .fg .fld:first-child{grid-column:span 3}
+.bag-row .fg .fld:first-child,.bag-row .eg-bag > .fld:first-child{grid-column:span 3}
+.bag-row .eg-bag .fld label{white-space:nowrap}
 .bag-row input:disabled{background:#EEF2F6;cursor:not-allowed;opacity:.65}
 .taker-locked{cursor:not-allowed}
 .bag-row .fg .fld input[type=text]{min-width:0}
@@ -1501,6 +1502,19 @@ function syncTakerLock() {
   });
 }
 document.addEventListener('DOMContentLoaded', function() { setTimeout(syncTakerLock, 0); });
+// Edit Record: Saline 25C / 37C / Anti.IGG / Come Check — ticking one ticks all four
+document.addEventListener('change', function(ev) {
+  var t = ev.target;
+  if (!t || !t.matches || !t.matches('#editBody input[data-key="s25"],#editBody input[data-key="s37"],#editBody input[data-key="anti"],#editBody input[data-key="come"]')) return;
+  if (!t.checked) return;
+  ['s25','s37','anti','come'].forEach(function(k) {
+    var el = document.querySelector('#editBody input[data-key="' + k + '"]');
+    if (!el) return;
+    el.checked = true;
+    var box = el.parentElement;
+    if (box) { box.style.background = 'var(--green2)'; var sp = box.querySelector('span'); if (sp) sp.textContent = '✓ ok'; }
+  });
+});
 // Saline 25C / 37C / Anti.IGG / Come Chk: ticking any one ticks all four (un-ticking affects only that box)
 document.addEventListener('DOMContentLoaded', function() {
   var ids = ['f_s25','f_s37','f_anti','f_come'];
@@ -4569,7 +4583,7 @@ function buildEditForm(r) {
         ${n > 1 ? `<button type="button" onclick="editRemoveBag('${sfx}')"
           style="margin-left:auto;padding:3px 10px;border:1.5px solid var(--border);border-radius:6px;background:white;color:var(--muted);font-size:12px;cursor:pointer;font-weight:600">✕ លុប</button>` : ''}
       </div>
-      <div style="display:grid;grid-template-columns:1.8fr 140px 1fr 1fr 1fr 1fr 1fr 1fr;gap:12px;align-items:end">
+      <div class="eg-bag" style="display:grid;grid-template-columns:repeat(auto-fill,minmax(118px,1fr));gap:10px;align-items:end">
         <div class="fld"><label>📋 លេខកូដ</label>
           <input type="text" id="edit_blood_code${sfx}" data-key="blood_code${sfx}" value="${eH(code)}" list="edit_bagcode_dl${sfx}" oninput="autoFillBagExpiry('edit_blood_code${sfx}','edit_blood_exp${sfx}')"
             style="border:2px solid var(--border);border-radius:9px;padding:11px 14px;font-size:15px;font-weight:800;width:100%;font-family:JetBrains Mono,monospace;outline:none;letter-spacing:.5px"
@@ -4955,7 +4969,7 @@ function editAddBag() {
       'Bag ' + n +
       '<button type="button" onclick="editRemoveBag(\'' + sfx + '\')" style="margin-left:auto;padding:3px 10px;border:1.5px solid var(--border);border-radius:6px;background:white;color:var(--muted);font-size:12px;cursor:pointer;font-weight:600">✕ លុប</button>' +
     '</div>' +
-    '<div style="display:grid;grid-template-columns:1.8fr 140px 140px 1fr 1fr 1fr 1fr 1fr 1fr;gap:12px;align-items:end">' +
+    '<div class="eg-bag" style="display:grid;grid-template-columns:repeat(auto-fill,minmax(118px,1fr));gap:10px;align-items:end">' +
       '<div class="fld"><label>📋 លេខកូដ</label>' +
         '<input type="text" id="edit_blood_code' + sfx + '" data-key="blood_code' + sfx + '" list="edit_bagcode_dl' + sfx + '" oninput="autoFillBagExpiry(\'edit_blood_code' + sfx + '\',\'edit_blood_exp' + sfx + '\')" style="border:2px solid var(--border);border-radius:9px;padding:11px 14px;font-size:15px;font-weight:800;width:100%;font-family:JetBrains Mono,monospace;outline:none;letter-spacing:.5px" placeholder="e.g. 2026...">' +
         '<datalist id="edit_bagcode_dl' + sfx + '"></datalist>' +
