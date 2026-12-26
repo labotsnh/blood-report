@@ -291,9 +291,10 @@ mark{background:rgba(217,119,6,.25);border-radius:3px;padding:0 2px}
 .info-box code{background:#DBEAFE;padding:1px 6px;border-radius:4px;font-family:JetBrains Mono,monospace;font-size:11px}
 
 /* ── BAG ROW CARDS ── */
-.bag-row{background:#FAFBFC;border-radius:12px;padding:16px 18px;margin-bottom:10px;border:2px solid var(--border);transition:all .2s}
-.bag-row:hover{border-color:var(--border2);box-shadow:0 2px 12px rgba(0,0,0,.06)}
-.bag-row.bag-used-done{background:#F0FDF4;border-color:var(--green)}
+.bag-row{background:linear-gradient(180deg,#FFFFFF 0%,#F4F7FB 100%);border-radius:16px;padding:18px 20px;margin-bottom:22px;border:2px solid rgba(255,255,255,.95);transition:all .2s;
+  box-shadow:0 0 0 2.5px rgba(15,23,42,.22),0 6px 0 2.5px rgba(15,23,42,.18),0 14px 22px rgba(0,0,0,.14),inset 0 2px 0 #fff,inset 0 -3px 0 rgba(15,23,42,.06)}
+.bag-row:hover{transform:translateY(-2px);box-shadow:0 0 0 2.5px rgba(3,105,161,.45),0 8px 0 2.5px rgba(15,23,42,.18),0 18px 26px rgba(0,0,0,.16),inset 0 2px 0 #fff,inset 0 -3px 0 rgba(15,23,42,.06)}
+.bag-row.bag-used-done{background:linear-gradient(180deg,#F7FEF9,#E8FAEE);border-color:var(--green)}
 .bag-row-title{font-size:13px;font-weight:800;color:var(--red);margin-bottom:14px;display:flex;align-items:center;gap:8px}
 .bag-row-title span{background:var(--red);color:white;width:24px;height:24px;border-radius:50%;display:flex;align-items:center;justify-content:center;font-size:12px;font-weight:900;flex-shrink:0}
 
