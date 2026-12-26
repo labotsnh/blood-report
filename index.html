@@ -161,6 +161,15 @@ body{font-family:Noto Sans Khmer,sans-serif;background:var(--bg);color:var(--tex
 
 .fld{display:flex;flex-direction:column;gap:5px}
 .fld label{font-size:13px;font-weight:800;letter-spacing:.4px;text-transform:uppercase;color:#334155;font-family:JetBrains Mono,Noto Sans Khmer,monospace;line-height:1.5}
+#pg-main .stats-row .stat-card{border:1.5px solid var(--pc,#CBD5E1);border-radius:16px;background:linear-gradient(180deg,var(--pb,#F8FAFC),#fff 75%);
+  box-shadow:0 4px 0 var(--pc,#CBD5E1),0 10px 16px rgba(0,0,0,.09),inset 0 2px 0 #fff;margin-bottom:6px}
+#pg-main .stat-card.red{--pc:#DC2626;--pb:#FEF2F2}#pg-main .stat-card.blue{--pc:#3B82F6;--pb:#EFF6FF}
+#pg-main .stat-card.green{--pc:#10B981;--pb:#ECFDF5}#pg-main .stat-card.gold{--pc:#F59E0B;--pb:#FFF7E6}
+#pg-main .stat-lbl{font-size:12.5px;font-weight:800;color:#334155}
+#pg-main .stat-val{font-size:30px}
+#pg-main > .card{border:1.5px solid #64748B;border-radius:20px;background:linear-gradient(180deg,#F1F5F9 0%,#fff 18%);
+  box-shadow:0 4px 0 #64748B,0 12px 20px rgba(0,0,0,.09),inset 0 2px 0 #fff;margin-bottom:10px;overflow:hidden}
+#pg-main .fchip,#pg-main [class*=chip]{font-weight:800}
 #editModal .fld label{font-size:14.5px;font-weight:800;color:#0F172A;letter-spacing:.3px;margin-bottom:3px}
 #editModal .fld input,#editModal .fld select,#editModal .fld textarea{font-size:15px;font-weight:600;color:#0F172A}
 .fld .req{color:var(--red)}
@@ -5962,7 +5971,7 @@ if (SB_URL && SB_URL !== 'https://eafafsasgootmplemioi.supabase.co' && SB_KEY) l
 <div id="pg-main" class="page">
   <div style="display:flex;align-items:center;gap:16px;margin-bottom:16px;flex-wrap:wrap">
     <div>
-      <h2 style="font-size:18px;font-weight:800">Main File — Records ទាំងអស់</h2>
+      <h2 class="sec-lbl" style="background-color:var(--dark);font-size:15px;margin:0 0 10px;text-transform:none;display:inline-block">📊 Main File — Records ទាំងអស់</h2>
       <p style="color:var(--muted);font-size:12px;margin-top:2px">Realtime ពី Supabase Cloud · Multi-user</p>
     </div>
     <div style="margin-left:auto;display:flex;gap:8px">
@@ -5983,7 +5992,7 @@ if (SB_URL && SB_URL !== 'https://eafafsasgootmplemioi.supabase.co' && SB_KEY) l
     <div style="display:flex;gap:8px;flex-wrap:wrap;align-items:flex-end;padding:12px 16px;border-bottom:1px solid var(--border);background:#FAFBFC">
       <!-- Search HN -->
       <div style="display:flex;flex-direction:column;gap:4px;flex:1;min-width:160px">
-        <label style="font-size:10px;font-weight:700;letter-spacing:.8px;text-transform:uppercase;color:var(--muted);font-family:JetBrains Mono,monospace">🔍 HN / ឈ្មោះ</label>
+        <label style="font-size:13px;font-weight:800;letter-spacing:.4px;text-transform:uppercase;color:#334155;font-family:JetBrains Mono,monospace">🔍 HN / ឈ្មោះ</label>
         <div style="display:flex;border:1.5px solid var(--border);border-radius:8px;overflow:hidden;background:white;transition:border-color .2s" onfocusin="this.style.borderColor='var(--red)'" onfocusout="this.style.borderColor='var(--border)'">
           <input type="text" id="s-hn" placeholder="HN ឬ ឈ្មោះ..." oninput="applyFilterDebounced()"
             style="border:none;outline:none;padding:7px 11px;font-size:12px;font-family:Noto Sans Khmer,sans-serif;flex:1;background:transparent">
@@ -5991,7 +6000,7 @@ if (SB_URL && SB_URL !== 'https://eafafsasgootmplemioi.supabase.co' && SB_KEY) l
       </div>
       <!-- Search Ward -->
       <div style="display:flex;flex-direction:column;gap:4px;flex:1;min-width:160px">
-        <label style="font-size:10px;font-weight:700;letter-spacing:.8px;text-transform:uppercase;color:var(--muted);font-family:JetBrains Mono,monospace">🏥 Ward / ផ្នែក</label>
+        <label style="font-size:13px;font-weight:800;letter-spacing:.4px;text-transform:uppercase;color:#334155;font-family:JetBrains Mono,monospace">🏥 Ward / ផ្នែក</label>
         <div style="display:flex;border:1.5px solid var(--border);border-radius:8px;overflow:hidden;background:white;transition:border-color .2s" onfocusin="this.style.borderColor='var(--red)'" onfocusout="this.style.borderColor='var(--border)'">
           <input type="text" id="s-ward" placeholder="Ward..." oninput="applyFilterDebounced()"
             style="border:none;outline:none;padding:7px 11px;font-size:12px;font-family:Noto Sans Khmer,sans-serif;flex:1;min-width:0;background:transparent">
@@ -6003,7 +6012,7 @@ if (SB_URL && SB_URL !== 'https://eafafsasgootmplemioi.supabase.co' && SB_KEY) l
       </div>
       <!-- Search Date -->
       <div style="display:flex;flex-direction:column;gap:4px;flex:1;min-width:160px">
-        <label style="font-size:10px;font-weight:700;letter-spacing:.8px;text-transform:uppercase;color:var(--muted);font-family:JetBrains Mono,monospace">📅 ថ្ងៃខែឆ្នាំ</label>
+        <label style="font-size:13px;font-weight:800;letter-spacing:.4px;text-transform:uppercase;color:#334155;font-family:JetBrains Mono,monospace">📅 ថ្ងៃខែឆ្នាំ</label>
         <div style="display:flex;border:1.5px solid var(--border);border-radius:8px;overflow:hidden;background:white;transition:border-color .2s" onfocusin="this.style.borderColor='var(--red)'" onfocusout="this.style.borderColor='var(--border)'">
           <input type="date" id="s-date" oninput="applyFilterDebounced()"
             style="border:none;outline:none;padding:7px 11px;font-size:12px;font-family:Noto Sans Khmer,sans-serif;flex:1;background:transparent;cursor:pointer">
@@ -6013,7 +6022,7 @@ if (SB_URL && SB_URL !== 'https://eafafsasgootmplemioi.supabase.co' && SB_KEY) l
     </div>
     <!-- Filter buttons row -->
     <div style="display:flex;gap:10px;padding:12px 20px;border-bottom:1px solid var(--border);background:#FAFBFC;flex-wrap:wrap;align-items:center">
-      <span style="font-size:11px;font-weight:700;color:var(--muted);font-family:JetBrains Mono,monospace;letter-spacing:.8px;text-transform:uppercase;margin-right:4px">Filter ⚡</span>
+      <span style="font-size:13px;font-weight:800;color:#334155;font-family:JetBrains Mono,monospace;letter-spacing:.8px;text-transform:uppercase;margin-right:4px">Filter ⚡</span>
       <button class="filter-btn" id="btn-filter-sent" onclick="filterSpecial('sent')">
         📦 ឈាមផ្ញើ <span id="cnt-sent" style="background:rgba(0,0,0,.08);border-radius:10px;padding:1px 7px;font-size:11px">0</span>
       </button>
