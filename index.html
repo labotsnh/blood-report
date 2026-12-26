@@ -184,7 +184,7 @@ body{font-family:Noto Sans Khmer,sans-serif;background:var(--bg);color:var(--tex
 #pg-main .card input[type=text],#pg-main .card input[type=date]{font-size:14px !important;font-weight:600;color:#0F172A}
 #pg-main #ward-multi-btn{font-size:13px !important;font-weight:800}
 .bag-row .fg .fld label{white-space:nowrap}
-.bag-row .fg .fld:first-child{grid-column:span 2}
+.bag-row .fg .fld:first-child{grid-column:span 3}
 .bag-row input:disabled{background:#EEF2F6;cursor:not-allowed;opacity:.65}
 .taker-locked{cursor:not-allowed}
 .bag-row .fg .fld input[type=text]{min-width:0}
@@ -1154,7 +1154,7 @@ function addBagRow() {
       <button type="button" onclick="removeSingleBag('${sfx}')"
         style="margin-left:auto;padding:3px 10px;border:1.5px solid var(--border);border-radius:6px;background:white;color:var(--muted);font-size:12px;cursor:pointer">✕</button>
     </div>
-    <div class="fg" style="grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:10px;align-items:end">
+    <div class="fg" style="grid-template-columns:repeat(auto-fill,minmax(118px,1fr));gap:10px;align-items:end">
       <div class="fld"><label>📋 លេខកូដ</label><input type="text" id="f_blood_code${sfx}" list="f_bagcode_dl${sfx}" oninput="autoFillBagExpiry('f_blood_code${sfx}','f_blood_exp${sfx}')" placeholder="${ph}"><datalist id="f_bagcode_dl${sfx}"></datalist></div>
       <div class="fld">
         <label style="color:var(--green)">✅ យកប្រើរួច</label>
@@ -5802,7 +5802,7 @@ if (SB_URL && SB_URL !== 'https://eafafsasgootmplemioi.supabase.co' && SB_KEY) l
             <span>1</span>
             Bag 1 (ដំបូង)
           </div>
-          <div class="fg" style="grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:10px;align-items:end">
+          <div class="fg" style="grid-template-columns:repeat(auto-fill,minmax(118px,1fr));gap:10px;align-items:end">
             <div class="fld">
               <label>📋 លេខកូដ សាក់ឈាម</label>
               <input type="text" id="f_blood_code" list="f_bagcode_dl" oninput="autoFillBagExpiry('f_blood_code','f_blood_exp')" placeholder="e.g. 20261234">
