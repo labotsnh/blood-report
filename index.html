@@ -1501,6 +1501,16 @@ function syncTakerLock() {
   });
 }
 document.addEventListener('DOMContentLoaded', function() { setTimeout(syncTakerLock, 0); });
+// Saline 25C / 37C / Anti.IGG / Come Chk: ticking any one ticks all four (un-ticking affects only that box)
+document.addEventListener('DOMContentLoaded', function() {
+  var ids = ['f_s25','f_s37','f_anti','f_come'];
+  ids.forEach(function(id) {
+    var el = document.getElementById(id);
+    if (el) el.addEventListener('change', function() {
+      if (el.checked) ids.forEach(function(o) { var x = document.getElementById(o); if (x) x.checked = true; });
+    });
+  });
+});
 function bagUsedChange(chk, sfx) {
   // Style the label
   const lbl = document.getElementById('lbl_used' + sfx);
