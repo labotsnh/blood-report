@@ -134,17 +134,19 @@ body{font-family:Noto Sans Khmer,sans-serif;background:var(--bg);color:var(--tex
 .sec-div{display:flex;align-items:center;gap:14px;margin:26px 0 16px}
 .sec-lbl{position:relative;padding:8px 22px;border-radius:22px;font-size:13px;font-weight:800;letter-spacing:1px;text-transform:uppercase;white-space:nowrap;font-family:Noto Sans Khmer,sans-serif;color:white;
   background-image:linear-gradient(180deg,rgba(255,255,255,.30) 0%,rgba(255,255,255,0) 52%,rgba(0,0,0,.16) 100%);
-  border:2px solid rgba(255,255,255,.75);text-shadow:0 1px 2px rgba(0,0,0,.35);
-  box-shadow:0 0 0 2.5px rgba(15,23,42,.32),0 5px 0 2.5px rgba(15,23,42,.30),0 10px 16px rgba(0,0,0,.22),inset 0 2px 0 rgba(255,255,255,.5),inset 0 -3px 0 rgba(0,0,0,.18);
+  border:1.5px solid rgba(255,255,255,.7);text-shadow:0 1px 2px rgba(0,0,0,.35);
+  box-shadow:0 4px 0 rgba(15,23,42,.28),0 8px 12px rgba(0,0,0,.16),inset 0 2px 0 rgba(255,255,255,.5),inset 0 -3px 0 rgba(0,0,0,.15);
   transform:translateY(-2px);margin-bottom:6px}
 .sec-div{margin:30px 0 20px}
-.sec-panel{--pc:#CBD5E1;--pb:#F8FAFC;margin:34px 0 26px;padding:6px 22px 22px;border-radius:20px;border:2.5px solid var(--pc);
+.sec-panel{--pc:#CBD5E1;--pb:#F8FAFC;margin:34px 0 26px;padding:6px 22px 22px;border-radius:20px;border:1.5px solid var(--pc);
   background:linear-gradient(180deg,var(--pb) 0%,#fff 70%);
-  box-shadow:0 0 0 2.5px rgba(15,23,42,.14),0 7px 0 2.5px var(--pc),0 16px 26px rgba(0,0,0,.14),inset 0 2px 0 #fff}
+  box-shadow:0 4px 0 var(--pc),0 12px 20px rgba(0,0,0,.09),inset 0 2px 0 #fff}
 .sec-panel .sec-div{margin:-20px 0 18px}
-.sp-gold{--pc:#D97706;--pb:#FFF7E6}
-.sp-green{--pc:#059669;--pb:#ECFDF5}
-.sec-line{height:3px !important;border-radius:3px;background:linear-gradient(180deg,rgba(15,23,42,.18),rgba(255,255,255,.9)) !important;box-shadow:0 1px 2px rgba(0,0,0,.12)}
+.sp-dark{--pc:#64748B;--pb:#F1F5F9}
+.sp-red{--pc:#DC2626;--pb:#FEF2F2}
+.sp-gold{--pc:#F59E0B;--pb:#FFF7E6}
+.sp-green{--pc:#10B981;--pb:#ECFDF5}
+.sec-line{height:2px !important;border-radius:3px;background:linear-gradient(180deg,rgba(15,23,42,.18),rgba(255,255,255,.9)) !important;box-shadow:0 1px 2px rgba(0,0,0,.12)}
 .sec-line{flex:1;height:1.5px;background:var(--border)}
 
 /* ── FORM ── */
@@ -297,9 +299,9 @@ mark{background:rgba(217,119,6,.25);border-radius:3px;padding:0 2px}
 .info-box code{background:#DBEAFE;padding:1px 6px;border-radius:4px;font-family:JetBrains Mono,monospace;font-size:11px}
 
 /* ── BAG ROW CARDS ── */
-.bag-row{background:linear-gradient(180deg,#FFFFFF 0%,#F4F7FB 100%);border-radius:16px;padding:18px 20px;margin-bottom:22px;border:2px solid rgba(255,255,255,.95);transition:all .2s;
-  box-shadow:0 0 0 2.5px rgba(15,23,42,.22),0 6px 0 2.5px rgba(15,23,42,.18),0 14px 22px rgba(0,0,0,.14),inset 0 2px 0 #fff,inset 0 -3px 0 rgba(15,23,42,.06)}
-.bag-row:hover{transform:translateY(-2px);box-shadow:0 0 0 2.5px rgba(3,105,161,.45),0 8px 0 2.5px rgba(15,23,42,.18),0 18px 26px rgba(0,0,0,.16),inset 0 2px 0 #fff,inset 0 -3px 0 rgba(15,23,42,.06)}
+.bag-row{background:linear-gradient(180deg,#FFFFFF 0%,#F4F7FB 100%);border-radius:16px;padding:18px 20px;margin-bottom:22px;border:1.5px solid #D5DEE8;transition:all .2s;
+  box-shadow:0 3px 0 rgba(15,23,42,.14),0 8px 14px rgba(0,0,0,.08),inset 0 2px 0 #fff}
+.bag-row:hover{transform:translateY(-2px);box-shadow:0 4px 0 rgba(3,105,161,.35),0 10px 16px rgba(0,0,0,.1),inset 0 2px 0 #fff}
 .bag-row.bag-used-done{background:linear-gradient(180deg,#F7FEF9,#E8FAEE);border-color:var(--green)}
 .bag-row-title{font-size:13px;font-weight:800;color:var(--red);margin-bottom:14px;display:flex;align-items:center;gap:8px}
 .bag-row-title span{background:var(--red);color:white;width:24px;height:24px;border-radius:50%;display:flex;align-items:center;justify-content:center;font-size:12px;font-weight:900;flex-shrink:0}
@@ -5642,6 +5644,7 @@ if (SB_URL && SB_URL !== 'https://eafafsasgootmplemioi.supabase.co' && SB_KEY) l
     <div class="card-body">
 
       <!-- S1: អ្នកជំងឺ -->
+      <div class="sec-panel sp-dark">
       <div class="sec-div">
         <span class="sec-lbl" style="background:var(--dark)">🏥 ព័ត៌មានអ្នកជំងឺ</span>
         <div class="sec-line"></div>
@@ -5687,7 +5690,9 @@ if (SB_URL && SB_URL !== 'https://eafafsasgootmplemioi.supabase.co' && SB_KEY) l
         <div class="fld"><label>Ht (%)</label><div class="iu"><input type="text" inputmode="numeric" autocomplete="off" maxlength="3" id="f_ht" placeholder="0" oninput="htInput(this)" onblur="htCheckField(this)" style="border:none!important;outline:none"><span class="unit">%</span></div></div>
       </div>
 
+      </div>
       <!-- S2: សាកឈាម -->
+      <div class="sec-panel sp-red">
       <div class="sec-div">
         <span class="sec-lbl" style="background:var(--red)">🩸 ព័ត៌មានសាកឈាម</span>
         <div class="sec-line"></div>
@@ -5814,7 +5819,6 @@ if (SB_URL && SB_URL !== 'https://eafafsasgootmplemioi.supabase.co' && SB_KEY) l
           </div>
         </div>
       </div>
-      </div>
 
 
       <!-- Add Bag Button -->
@@ -5891,6 +5895,7 @@ if (SB_URL && SB_URL !== 'https://eafafsasgootmplemioi.supabase.co' && SB_KEY) l
             <span id="span_nbtc" style="font-size:14px;font-weight:700">ឈាមមកពី NBTC (PL)</span>
           </label>
         </div>
+      </div>
       </div>
       <!-- S3: ការប្រើប្រាស់ -->
       <div class="sec-panel sp-gold">
