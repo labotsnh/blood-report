@@ -1544,6 +1544,33 @@ document.addEventListener('input', function(ev) {
   if (t && t.id && /^(f_blood_code|edit_blood_code)(_[2-7])?$/.test(t.id)) t.style.borderColor = '';
 });
 
+// ── មូលហេតុ: dropdown of reasons written before (from saved records + this browser's own history) ──
+function _reasonHistory() { try { return JSON.parse(localStorage.getItem('tsnhl_reasons') || '[]'); } catch (e) { return []; } }
+function _rememberReason(v) {
+  v = String(v || '').trim();
+  if (!v) return;
+  try {
+    var h = _reasonHistory().filter(function(x) { return x !== v; });
+    h.unshift(v);
+    localStorage.setItem('tsnhl_reasons', JSON.stringify(h.slice(0, 100)));
+  } catch (e) {}
+  reasonListRefresh();
+}
+function reasonListRefresh() {
+  var dl = document.getElementById('reason_dl');
+  if (!dl) { dl = document.createElement('datalist'); dl.id = 'reason_dl'; document.body.appendChild(dl); }
+  var cnt = {};
+  (typeof allRecs !== 'undefined' ? allRecs : []).forEach(function(r) {
+    var v = String(r.reason || '').trim();
+    if (v && v !== '-') cnt[v] = (cnt[v] || 0) + 1;
+  });
+  var list = Object.keys(cnt).sort(function(a, b) { return cnt[b] - cnt[a]; });   // most used first
+  _reasonHistory().forEach(function(v) { if (list.indexOf(v) < 0) list.push(v); });
+  dl.innerHTML = list.slice(0, 200).map(function(v) { return '<option value="' + String(v).replace(/&/g,'&amp;').replace(/"/g,'&quot;').replace(/</g,'&lt;') + '"></option>'; }).join('');
+}
+function _reasonOpen(el) { try { if (!el.value && el.showPicker) el.showPicker(); } catch (e) {} }
+document.addEventListener('DOMContentLoaded', function() { reasonListRefresh(); });
+
 function bagUsedChange(chk, sfx) {
   // Style the label
   const lbl = document.getElementById('lbl_used' + sfx);
@@ -3990,6 +4017,7 @@ async function loadRecords() {
   try {
     allRecs = await sbSelect();
     allRecs = allRecs.filter(r => !r.deleted_at); // hide soft-deleted records from main view
+    try { reasonListRefresh(); } catch (e) {}
     const sheets = [...new Set(allRecs.map(r => r.sheet))];
     if (!_autoMonthDone) {
       _autoMonthDone = true;
@@ -4789,7 +4817,7 @@ function buildEditForm(r) {
   <div style="margin-top:12px">
     <div class="fld">
       <label id="edit_reason_label" style="color:${r.cannot_return?'var(--red)':'var(--muted)'}">📝 មូលហេតុ ${r.cannot_return?'<span style=\"color:var(--red);font-weight:900\">* (ត្រូវបំពេញ)</span>':''}</label>
-      <input type="text" data-key="reason" id="edit_reason_input" value="${eH(String(r.reason??''))}"
+      <input type="text" data-key="reason" id="edit_reason_input" list="reason_dl" autocomplete="off" onchange="_rememberReason(this.value)" value="${eH(String(r.reason??''))}"
         style="border:2px solid ${r.cannot_return?'var(--red)':'var(--border)'};border-radius:9px;padding:11px 14px;font-size:14px;font-weight:500;width:100%;font-family:Noto Sans Khmer,sans-serif;outline:none;transition:all .2s"
         placeholder="${r.cannot_return?'* សូមបំពេញមូលហេតុ...':'មូលហេតុ...'}"
         onfocus="this.style.borderColor='var(--red)'" onblur="this.style.borderColor=document.getElementById('edit_cannot_return_cb')?.checked?'var(--red)':'var(--border)'">
@@ -6085,7 +6113,7 @@ if (SB_URL && SB_URL !== 'https://eafafsasgootmplemioi.supabase.co' && SB_KEY) l
       <div class="fg g3" style="margin-top:11px">
         <div class="fld cs2">
           <label id="f_reason_label">📝 មូលហេតុ</label>
-          <input type="text" id="f_reason" placeholder="មូលហេតុ..."
+          <input type="text" id="f_reason" list="reason_dl" autocomplete="off" onfocus="_reasonOpen(this)" onchange="_rememberReason(this.value)" placeholder="មូលហេតុ... (ជ្រើស ឬ វាយថ្មី)"
             style="border:1.5px solid var(--border);border-radius:8px;padding:9px 12px;font-size:13px;font-family:Noto Sans Khmer,sans-serif;width:100%;outline:none;transition:all .2s">
         </div>
       </div>
