@@ -1033,7 +1033,7 @@ const MAX_BAGS = 7;
 const BAG_SFXS = ['','_2','_3','_4','_5','_6','_7'];
 
 function grpOptsHtml() {
-  return '<option value="">-- ជ្រើស --</option><option>A Pos</option><option>A Neg</option><option>B Pos</option><option>B Neg</option><option>O Pos</option><option>O Neg</option><option>AB Pos</option><option>AB Neg</option>';
+  return '<option value="">-- ជ្រើស --</option><optgroup label="🔴 Rh Pos"><option>A Pos</option><option>B Pos</option><option>O Pos</option><option>AB Pos</option></optgroup><optgroup label="🔵 Rh Neg"><option>A Neg</option><option>B Neg</option><option>O Neg</option><option>AB Neg</option></optgroup>';
 }
 function typeOptsHtml() {
   return '<option value="">-- ជ្រើស --</option><option value="WB">WB</option><option value="RC">RC</option><option value="PL">PL</option><option value="FFP">FFP</option>';
@@ -2392,7 +2392,7 @@ setInterval(function() {
   if (document.getElementById('pg-daily')?.classList.contains('active') || document.getElementById('pg-stock')?.classList.contains('active')) loadStock(true);
 }, 60000);
 var NEAR_EXPIRY_DAYS = 10;   // batches expiring within this many days raise the near-expiry alerts
-var STOCK_GRPS = ['A Pos','A Neg','B Pos','B Neg','O Pos','O Neg','AB Pos','AB Neg'];
+var STOCK_GRPS = ['A Pos','B Pos','O Pos','AB Pos','A Neg','B Neg','O Neg','AB Neg'];
 var STOCK_TYPES = ['RC','FFP','WB','PL'];
 var STOCK_GRP_COLOR = { 'A Pos':'#DC2626','A Neg':'#F97316','B Pos':'#2563EB','B Neg':'#06B6D4','AB Pos':'#7C3AED','AB Neg':'#EC4899','O Pos':'#059669','O Neg':'#CA8A04' };
 
@@ -3132,7 +3132,7 @@ function stockSearchClear() {
 
 // ── Receive new stock ──
 var _receiveRows = []; // [{code, grp, type, expiry, received, qty}]
-var _GRP_OPTS = ['A Pos','A Neg','B Pos','B Neg','O Pos','O Neg','AB Pos','AB Neg'];
+var _GRP_OPTS = ['A Pos','B Pos','O Pos','AB Pos','A Neg','B Neg','O Neg','AB Neg'];
 var _TYPE_OPTS = ['WB','RC','PL','FFP'];
 
 function _rsBlankRow(prefill) {
@@ -4435,8 +4435,10 @@ function buildEditForm(r) {
     return list.map(s=>`<option value="${s}" ${s===(v||'')?'selected':''}>${s||'-- ជ្រើស --'}</option>`).join('');
   }
   function grpOpts(v) {
-    return ['','A Pos','A Neg','B Pos','B Neg','O Pos','O Neg','AB Pos','AB Neg']
-      .map(o=>`<option value="${o}" ${o===(v||'')?'selected':''}>${o||'-- ជ្រើស --'}</option>`).join('');
+    const _o = o => `<option value="${o}" ${o===(v||'')?'selected':''}>${o||'-- ជ្រើស --'}</option>`;
+    return _o('') + '<optgroup label="🔴 Rh Pos">' + ['A Pos','B Pos','O Pos','AB Pos'].map(_o).join('') + '</optgroup>'
+      + '<optgroup label="🔵 Rh Neg">' + ['A Neg','B Neg','O Neg','AB Neg'].map(_o).join('') + '</optgroup>'
+      + ((v && ['A Pos','B Pos','O Pos','AB Pos','A Neg','B Neg','O Neg','AB Neg'].indexOf(v) < 0) ? _o(v) : '');
   }
   function wardOpts(v) {
     var custom = (typeof allWards !== 'undefined' && allWards.length) ? allWards.map(function(w){ return w.name; }) : [];
@@ -4897,7 +4899,7 @@ function editAddBag() {
         '</label>' +
       '</div>' +
       '<div class="fld"><label>🩸 Group / Rh</label>' +
-        '<select id="edit_grp' + sfx + '" data-key="grp' + sfx + '" onchange="updateBagCodeSuggestions(\'edit_grp' + sfx + '\',\'edit_blood_type' + sfx + '\',\'edit_bagcode_dl' + sfx + '\')" style="border:2px solid var(--border);border-radius:9px;padding:11px 14px;font-size:14px;width:100%;font-family:Noto Sans Khmer,sans-serif;cursor:pointer;outline:none"><option value="">-- ជ្រើស --</option><option>A Pos</option><option>A Neg</option><option>B Pos</option><option>B Neg</option><option>O Pos</option><option>O Neg</option><option>AB Pos</option><option>AB Neg</option></select>' +
+        '<select id="edit_grp' + sfx + '" data-key="grp' + sfx + '" onchange="updateBagCodeSuggestions(\'edit_grp' + sfx + '\',\'edit_blood_type' + sfx + '\',\'edit_bagcode_dl' + sfx + '\')" style="border:2px solid var(--border);border-radius:9px;padding:11px 14px;font-size:14px;width:100%;font-family:Noto Sans Khmer,sans-serif;cursor:pointer;outline:none"><option value="">-- ជ្រើស --</option><optgroup label="🔴 Rh Pos"><option>A Pos</option><option>B Pos</option><option>O Pos</option><option>AB Pos</option></optgroup><optgroup label="🔵 Rh Neg"><option>A Neg</option><option>B Neg</option><option>O Neg</option><option>AB Neg</option></optgroup></select>' +
       '</div>' +
       '<div class="fld"><label>💉 ប្រភេទ</label>' +
         '<select id="edit_blood_type' + sfx + '" data-key="blood_type' + sfx + '" onchange="updateBagCodeSuggestions(\'edit_grp' + sfx + '\',\'edit_blood_type' + sfx + '\',\'edit_bagcode_dl' + sfx + '\')" style="border:2px solid var(--border);border-radius:9px;padding:11px 14px;font-size:14px;width:100%;font-family:Noto Sans Khmer,sans-serif;cursor:pointer;outline:none"><option value="">-- ជ្រើស --</option><option value="WB">WB</option><option value="RC">RC</option><option value="PL">PL</option><option value="FFP">FFP</option></select>' +
@@ -5830,7 +5832,7 @@ if (SB_URL && SB_URL !== 'https://eafafsasgootmplemioi.supabase.co' && SB_KEY) l
             </div>
             <div class="fld">
               <label>🩸 Group / Rh</label>
-              <select id="f_group" onchange="updateBagCodeSuggestions('f_group','f_blood_type','f_bagcode_dl')"><option value="">-- ជ្រើស --</option><option>A Pos</option><option>A Neg</option><option>B Pos</option><option>B Neg</option><option>O Pos</option><option>O Neg</option><option>AB Pos</option><option>AB Neg</option></select>
+              <select id="f_group" onchange="updateBagCodeSuggestions('f_group','f_blood_type','f_bagcode_dl')"><option value="">-- ជ្រើស --</option><optgroup label="🔴 Rh Pos"><option>A Pos</option><option>B Pos</option><option>O Pos</option><option>AB Pos</option></optgroup><optgroup label="🔵 Rh Neg"><option>A Neg</option><option>B Neg</option><option>O Neg</option><option>AB Neg</option></optgroup></select>
             </div>
             <div class="fld">
               <label>💉 ប្រភេទ</label>
