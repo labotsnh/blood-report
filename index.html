@@ -132,7 +132,13 @@ body{font-family:Noto Sans Khmer,sans-serif;background:var(--bg);color:var(--tex
 
 /* ── SECTION DIVIDERS ── */
 .sec-div{display:flex;align-items:center;gap:14px;margin:26px 0 16px}
-.sec-lbl{padding:6px 18px;border-radius:20px;font-size:12px;font-weight:800;letter-spacing:1px;text-transform:uppercase;white-space:nowrap;font-family:Noto Sans Khmer,sans-serif;color:white;box-shadow:0 2px 8px rgba(0,0,0,.15)}
+.sec-lbl{position:relative;padding:8px 22px;border-radius:22px;font-size:13px;font-weight:800;letter-spacing:1px;text-transform:uppercase;white-space:nowrap;font-family:Noto Sans Khmer,sans-serif;color:white;
+  background-image:linear-gradient(180deg,rgba(255,255,255,.30) 0%,rgba(255,255,255,0) 52%,rgba(0,0,0,.16) 100%);
+  border:2px solid rgba(255,255,255,.75);text-shadow:0 1px 2px rgba(0,0,0,.35);
+  box-shadow:0 0 0 2.5px rgba(15,23,42,.32),0 5px 0 2.5px rgba(15,23,42,.30),0 10px 16px rgba(0,0,0,.22),inset 0 2px 0 rgba(255,255,255,.5),inset 0 -3px 0 rgba(0,0,0,.18);
+  transform:translateY(-2px);margin-bottom:6px}
+.sec-div{margin:30px 0 20px}
+.sec-line{height:3px !important;border-radius:3px;background:linear-gradient(180deg,rgba(15,23,42,.18),rgba(255,255,255,.9)) !important;box-shadow:0 1px 2px rgba(0,0,0,.12)}
 .sec-line{flex:1;height:1.5px;background:var(--border)}
 
 /* ── FORM ── */
@@ -4366,8 +4372,8 @@ function buildEditForm(r) {
   }
   function secDiv(icon, label, color) {
     return `<div style="display:flex;align-items:center;gap:12px;margin:20px 0 14px">
-      <span style="padding:5px 16px;border-radius:20px;font-size:12px;font-weight:800;color:white;background:${color};white-space:nowrap">${icon} ${label}</span>
-      <div style="flex:1;height:1.5px;background:var(--border)"></div>
+      <span class="sec-lbl" style="background-color:${color}">${icon} ${label}</span>
+      <div class="sec-line"></div>
     </div>`;
   }
   function autoField(key, label, color, val) {
