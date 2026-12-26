@@ -183,6 +183,8 @@ body{font-family:Noto Sans Khmer,sans-serif;background:var(--bg);color:var(--tex
 #pg-main .day-btn,#pg-main .day-bar button{font-size:13px;font-weight:800}
 #pg-main .card input[type=text],#pg-main .card input[type=date]{font-size:14px !important;font-weight:600;color:#0F172A}
 #pg-main #ward-multi-btn{font-size:13px !important;font-weight:800}
+.bag-row .fg .fld label{white-space:nowrap}
+.bag-row .fg .fld input[type=text]{min-width:0}
 #editModal .fld label{font-size:14.5px;font-weight:800;color:#0F172A;letter-spacing:.3px;margin-bottom:3px}
 #editModal .fld input,#editModal .fld select,#editModal .fld textarea{font-size:15px;font-weight:600;color:#0F172A}
 .fld .req{color:var(--red)}
@@ -1149,11 +1151,11 @@ function addBagRow() {
       <button type="button" onclick="removeSingleBag('${sfx}')"
         style="margin-left:auto;padding:3px 10px;border:1.5px solid var(--border);border-radius:6px;background:white;color:var(--muted);font-size:12px;cursor:pointer">✕</button>
     </div>
-    <div class="fg" style="grid-template-columns:1fr 140px 1fr 1fr 1fr 1fr 1fr 1fr;gap:14px;align-items:end">
+    <div class="fg" style="grid-template-columns:minmax(190px,1.6fr) 124px 124px minmax(105px,1fr) minmax(105px,1fr) minmax(135px,1fr) minmax(105px,1fr) minmax(150px,1.2fr);gap:10px;align-items:end">
       <div class="fld"><label>📋 លេខកូដ</label><input type="text" id="f_blood_code${sfx}" list="f_bagcode_dl${sfx}" oninput="autoFillBagExpiry('f_blood_code${sfx}','f_blood_exp${sfx}')" placeholder="${ph}"><datalist id="f_bagcode_dl${sfx}"></datalist></div>
       <div class="fld">
         <label style="color:var(--green)">✅ យកប្រើរួច</label>
-        <label style="display:flex;align-items:center;gap:8px;border:2px solid var(--border);border-radius:9px;padding:10px 14px;cursor:pointer;background:white;transition:all .15s;font-size:14px;font-weight:700"
+        <label style="display:flex;align-items:center;gap:8px;border:2px solid var(--border);border-radius:9px;padding:8px 10px;cursor:pointer;background:white;transition:all .15s;font-size:13px;font-weight:700;white-space:nowrap"
                id="lbl_used${sfx}"
                onmouseenter="this.style.borderColor='var(--green)'"
                onmouseleave="this.style.borderColor=document.getElementById('f_bag_used${sfx}').checked?'var(--green)':'var(--border)'">
@@ -1163,7 +1165,7 @@ function addBagRow() {
       </div>
       <div class="fld">
         <label style="color:var(--red)">🔄 វិលចូលស្តុក</label>
-        <label style="display:flex;align-items:center;gap:8px;border:2px solid var(--border);border-radius:9px;padding:10px 14px;cursor:pointer;background:white;transition:all .15s;font-size:14px;font-weight:700"
+        <label style="display:flex;align-items:center;gap:8px;border:2px solid var(--border);border-radius:9px;padding:8px 10px;cursor:pointer;background:white;transition:all .15s;font-size:13px;font-weight:700;white-space:nowrap"
                id="lbl_back${sfx}"
                onmouseenter="this.style.borderColor='var(--red)'"
                onmouseleave="this.style.borderColor=document.getElementById('f_bag_back${sfx}').checked?'var(--red)':'var(--border)'">
@@ -4814,13 +4816,13 @@ function editAddBag() {
         '<datalist id="edit_bagcode_dl' + sfx + '"></datalist>' +
       '</div>' +
       '<div class="fld"><label style="color:var(--green)">✅ យកប្រើរួច</label>' +
-        '<label id="edit_lbl_used' + sfx + '" style="display:flex;align-items:center;gap:8px;border:2px solid var(--border);border-radius:9px;padding:10px 14px;cursor:pointer;background:white;transition:all .15s;font-size:14px;font-weight:700" onmouseenter="this.style.borderColor=\'var(--green)\'" onmouseleave="if(!document.getElementById(\'edit_bag_used' + sfx + '\').checked)this.style.borderColor=\'var(--border)\'">' +
+        '<label id="edit_lbl_used' + sfx + '" style="display:flex;align-items:center;gap:8px;border:2px solid var(--border);border-radius:9px;padding:8px 10px;cursor:pointer;background:white;transition:all .15s;font-size:13px;font-weight:700;white-space:nowrap" onmouseenter="this.style.borderColor=\'var(--green)\'" onmouseleave="if(!document.getElementById(\'edit_bag_used' + sfx + '\').checked)this.style.borderColor=\'var(--border)\'">' +
           '<input type="checkbox" id="edit_bag_used' + sfx + '" data-key="bag_used' + sfx + '" style="accent-color:var(--green);width:17px;height:17px" onchange="editBagUsedChange(this,\'' + sfx + '\')">' +
           '<span id="edit_span_used' + sfx + '" style="font-size:14px;font-weight:700">យកប្រើ</span>' +
         '</label>' +
       '</div>' +
       '<div class="fld"><label style="color:var(--red)">🔄 វិលចូលស្តុក</label>' +
-        '<label id="edit_lbl_back' + sfx + '" style="display:flex;align-items:center;gap:8px;border:2px solid var(--border);border-radius:9px;padding:10px 14px;cursor:pointer;background:white;transition:all .15s;font-size:14px;font-weight:700" onmouseenter="this.style.borderColor=\'var(--red)\'" onmouseleave="if(!document.getElementById(\'edit_bag_back' + sfx + '\').checked)this.style.borderColor=\'var(--border)\'">' +
+        '<label id="edit_lbl_back' + sfx + '" style="display:flex;align-items:center;gap:8px;border:2px solid var(--border);border-radius:9px;padding:8px 10px;cursor:pointer;background:white;transition:all .15s;font-size:13px;font-weight:700;white-space:nowrap" onmouseenter="this.style.borderColor=\'var(--red)\'" onmouseleave="if(!document.getElementById(\'edit_bag_back' + sfx + '\').checked)this.style.borderColor=\'var(--border)\'">' +
           '<input type="checkbox" id="edit_bag_back' + sfx + '" data-key="bag_back' + sfx + '" style="accent-color:var(--red);width:17px;height:17px" onchange="editBagBackChange(this,\'' + sfx + '\')">' +
           '<span id="edit_span_back' + sfx + '" style="font-size:14px;font-weight:700">វិលស្តុក</span>' +
         '</label>' +
@@ -5730,7 +5732,7 @@ if (SB_URL && SB_URL !== 'https://eafafsasgootmplemioi.supabase.co' && SB_KEY) l
             <span>1</span>
             Bag 1 (ដំបូង)
           </div>
-          <div class="fg" style="grid-template-columns:1fr 140px 1fr 1fr 1fr 1fr 1fr 1fr;gap:14px;align-items:end">
+          <div class="fg" style="grid-template-columns:minmax(190px,1.6fr) 124px 124px minmax(105px,1fr) minmax(105px,1fr) minmax(135px,1fr) minmax(105px,1fr) minmax(150px,1.2fr);gap:10px;align-items:end">
             <div class="fld">
               <label>📋 លេខកូដ សាក់ឈាម</label>
               <input type="text" id="f_blood_code" list="f_bagcode_dl" oninput="autoFillBagExpiry('f_blood_code','f_blood_exp')" placeholder="e.g. 20261234">
@@ -5738,7 +5740,7 @@ if (SB_URL && SB_URL !== 'https://eafafsasgootmplemioi.supabase.co' && SB_KEY) l
             </div>
             <div class="fld">
               <label style="color:var(--green)">✅ យកប្រើរួច</label>
-              <label style="display:flex;align-items:center;gap:8px;border:2px solid var(--border);border-radius:9px;padding:10px 14px;cursor:pointer;background:white;transition:all .15s;font-size:14px;font-weight:700"
+              <label style="display:flex;align-items:center;gap:8px;border:2px solid var(--border);border-radius:9px;padding:8px 10px;cursor:pointer;background:white;transition:all .15s;font-size:13px;font-weight:700;white-space:nowrap"
                      id="lbl_used"
                      onmouseenter="this.style.borderColor='var(--green)'"
                      onmouseleave="this.style.borderColor=document.getElementById('f_bag_used').checked?'var(--green)':'var(--border)'">
@@ -5748,7 +5750,7 @@ if (SB_URL && SB_URL !== 'https://eafafsasgootmplemioi.supabase.co' && SB_KEY) l
             </div>
             <div class="fld">
               <label style="color:var(--red)">🔄 វិលចូលស្តុក</label>
-              <label style="display:flex;align-items:center;gap:8px;border:2px solid var(--border);border-radius:9px;padding:10px 14px;cursor:pointer;background:white;transition:all .15s;font-size:14px;font-weight:700"
+              <label style="display:flex;align-items:center;gap:8px;border:2px solid var(--border);border-radius:9px;padding:8px 10px;cursor:pointer;background:white;transition:all .15s;font-size:13px;font-weight:700;white-space:nowrap"
                      id="lbl_back"
                      onmouseenter="this.style.borderColor='var(--red)'"
                      onmouseleave="this.style.borderColor=document.getElementById('f_bag_back').checked?'var(--red)':'var(--border)'">
