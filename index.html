@@ -4385,6 +4385,7 @@ function openEdit(i) {
   document.getElementById('editSub').textContent = 'ID: ' + r.id + ' · HN: ' + (r.hn || '—') + ' · ' + (r.name || '—');
   document.getElementById('editBody').innerHTML = buildEditForm(r);
   document.getElementById('editModal').classList.add('open');
+  editSyncTakerLock(false);
   // Recalc auto fields after modal opens
   setTimeout(() => { editCalc(); editUpdateAddBagState(); }, 50);
   // Re-trigger bag_back panel display for bags already checked (HTML checked attr doesn't fire onchange)
@@ -4748,6 +4749,31 @@ function buildEditForm(r) {
   </div>`;
 }
 // Edit modal bag used change
+// Edit Record: 👤 អ្នកយកប្រើ + 🕐 ថ្ងៃ ម៉ោង យក locked until ✅ យកប្រើរួច is ticked.
+// clearVals=true (user un-ticked) wipes them; on first open existing data is only locked, never erased.
+function editSyncTakerLock(clearVals) {
+  ['','_2','_3','_4','_5','_6','_7'].forEach(function(sf) {
+    var cb = document.getElementById('edit_bag_used' + sf);
+    var tk = document.querySelector('#editBody [data-key="bag_taker' + sf + '"]');
+    var dt = document.querySelector('#editBody [data-key="bag_taken_dt' + sf + '"]');
+    if (!cb || !tk || !dt) return;
+    var locked = !cb.checked;
+    [tk, dt].forEach(function(el) {
+      if (locked && clearVals) el.value = '';
+      el.disabled = locked;
+      el.style.background = locked ? '#EEF2F6' : '';
+      el.style.cursor = locked ? 'not-allowed' : '';
+      var f = el.closest('.fld');
+      if (f) {
+        f.title = locked ? 'សូម Tick ✅ យកប្រើរួច ជាមុនសិន' : '';
+        if (!f._lockBound) {
+          f._lockBound = true;
+          f.addEventListener('click', function() { if (el.disabled) showToast('⚠️ សូម Tick ✅ យកប្រើរួច ជាមុនសិន', 'err'); });
+        }
+      }
+    });
+  });
+}
 function editBagUsedChange(chk, sfx) {
   const lbl  = document.getElementById('edit_lbl_used'  + sfx);
   const span = document.getElementById('edit_span_used' + sfx);
@@ -4770,6 +4796,7 @@ function editBagUsedChange(chk, sfx) {
   });
   const usedEl = document.querySelector('#editBody [data-key="qty_used"]');
   if (usedEl) { usedEl.value = cnt; }
+  editSyncTakerLock(true);
   editCalc();
 }
 
@@ -4892,6 +4919,7 @@ function editAddBag() {
   const lbl = document.getElementById('editBagCountLabel');
   if (lbl) lbl.textContent = 'Bag ' + (existing+1) + ' / 7';
   editUpdateAddBagState();
+  editSyncTakerLock(false);
 }
 
 function editRemoveBag(sfx) {
