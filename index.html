@@ -1021,17 +1021,17 @@ function showPage(id) {
   document.querySelectorAll('.page').forEach(p => p.classList.remove('active'));
   document.querySelectorAll('.nav-tab').forEach(t => t.classList.remove('active'));
   document.getElementById(id).classList.add('active');
-  const tabs = document.querySelectorAll('.nav-tab');
-  if (id === 'pg-entry')  tabs[0].classList.add('active');
-  if (id === 'pg-main')   { tabs[1].classList.add('active'); loadRecords(); }
-  if (id === 'pg-daily')  { tabs[2].classList.add('active'); buildDailyReport(); loadStock(true); }
-  if (id === 'pg-stock')  { tabs[3].classList.add('active'); loadStock(); }
-  if (id === 'pg-import') tabs[4].classList.add('active');
-  if (id === 'pg-manage') { tabs[5].classList.add('active'); loadDoctors(); loadWards(); }
-  if (id === 'pg-report') { tabs[6].classList.add('active'); buildReport(); }
-  if (id === 'pg-users')  { tabs[7].classList.add('active'); loadUsers(); }
-  if (id === 'pg-trash')  { tabs[8].classList.add('active'); loadTrash(); }
-  if (id === 'pg-audit')  { tabs[9].classList.add('active'); loadAudit(); }
+  // highlight the tab whose onclick opens this page (not by position, so tabs can be added/removed safely)
+  const tab = Array.from(document.querySelectorAll('.nav-tab')).find(t => (t.getAttribute('onclick') || '').indexOf("showPage('" + id + "')") >= 0);
+  if (tab) tab.classList.add('active');
+  if (id === 'pg-main')   loadRecords();
+  if (id === 'pg-daily')  { buildDailyReport(); loadStock(true); }
+  if (id === 'pg-stock')  loadStock();
+  if (id === 'pg-manage') { loadDoctors(); loadWards(); }
+  if (id === 'pg-report') buildReport();
+  if (id === 'pg-users')  loadUsers();
+  if (id === 'pg-trash')  loadTrash();
+  if (id === 'pg-audit')  loadAudit();
 }
 
 // ═══════════════════════════════════════════
@@ -5870,7 +5870,6 @@ if (SB_URL && SB_URL !== 'https://eafafsasgootmplemioi.supabase.co' && SB_KEY) l
       <button class="nav-tab" onclick="showPage('pg-main')">📊 Main File</button>
       <button class="nav-tab" onclick="showPage('pg-daily')">📅 Daily Report</button>
       <button class="nav-tab" onclick="showPage('pg-stock')">📦 ស្តុក<span class="nav-badge" id="stock-nav-badge" style="display:none"></span></button>
-      <button class="nav-tab" onclick="showPage('pg-import')">📂 Import Excel</button>
       <button class="nav-tab" onclick="showPage('pg-manage')">⚙️ Management</button>
       <button class="nav-tab" onclick="showPage('pg-report')">📊 Report</button>
       <button class="nav-tab" id="nav-users" style="display:none" onclick="showPage('pg-users')">👥 Users</button>
