@@ -9245,7 +9245,7 @@ function _bwGroups(rows) {
   });
   return out;
 }
-function _bwTableHtml(rows) {
+function _bwTableHtml(rows, limit) {   // limit = max data rows to draw on screen (print / Excel pass none → everything)
   if (!rows.length) return '<div class="empty"><div class="ei">📭</div><p>គ្មានទិន្នន័យក្នុងចន្លោះនេះទេ</p></div>';
   var th = 'padding:9px 10px;text-align:left;white-space:nowrap;background:#0C4A6E;color:white;font-size:12px';
   var td = 'padding:7px 10px;border-bottom:1px solid #E2E8F0;font-size:12.5px;vertical-align:top;max-width:none;overflow:visible;text-overflow:clip;white-space:normal';
@@ -9253,10 +9253,14 @@ function _bwTableHtml(rows) {
   var h = '<table style="width:100%;border-collapse:collapse"><thead><tr><th style="' + th + '">#</th>' +
     _BW_HDR.map(function(t, i) { return '<th style="' + th + (i >= 4 && i <= 9 && i !== 6 ? ';text-align:center' : '') + '">' + t + '</th>'; }).join('') + '</tr></thead><tbody>';
   var G = { n: 0, xm: 0, used: 0, back: 0, ret: 0, cannot: 0 }, k = 0;
+  var _bwFull = true;
   _bwGroups(rows).forEach(function(g) {
+    if (limit && k >= limit) { _bwFull = false; return; }
     h += '<tr><td colspan="' + (_BW_HDR.length + 1) + '" style="padding:8px 10px;background:#E0F2FE;color:#0C4A6E;font-weight:900;font-size:13px;border-bottom:1px solid #BAE6FD">🏥 ' + eH(g.ward) + ' <span style="font-weight:700;font-size:11.5px;color:#475569">· ' + g.tot.n + ' ករណី</span></td></tr>';
+    var _gShown = 0;
     g.rows.forEach(function(r) {
-      k++;
+      if (limit && k >= limit) return;
+      k++; _gShown++;
       h += '<tr><td style="' + td + ';color:#94A3B8">' + k + '</td>' +
         '<td style="' + td + ';white-space:nowrap">' + eH(r.date || '-') + '</td>' +
         '<td style="' + td + '">' + eH(r.ward) + '</td>' +
@@ -9277,10 +9281,11 @@ function _bwTableHtml(rows) {
         '<td style="padding:8px 10px;text-align:center">' + t.back + '</td><td style="padding:8px 10px;text-align:center">' + t.ret + '</td>' +
         '<td style="padding:8px 10px;text-align:center">' + t.cannot + '</td><td colspan="2"></td></tr>';
     };
+    if (_gShown < g.rows.length) { _bwFull = false; return; }   // ward cut off by the limit → no subtotal yet
     h += sub(g.tot, 'សរុប ' + eH(g.ward) + ' (' + g.tot.n + ' ករណី)', '#F1F5F9');
     Object.keys(G).forEach(function(key) { G[key] += g.tot[key]; });
   });
-  h += sub0(G);
+  if (_bwFull) h += sub0(G);
   function sub0(t) {
     return '<tr style="background:#0C4A6E;color:white;font-weight:900"><td colspan="5" style="padding:10px;text-align:right;font-size:13px;color:white;font-family:inherit">សរុបទាំងអស់ (' + t.n + ' ករណី)</td>' +
       '<td style="padding:10px;text-align:center">' + t.xm + '</td><td style="padding:10px;text-align:center">' + t.used + '</td><td></td>' +
@@ -9305,8 +9310,27 @@ function buildByWard() {
   sel.value = wards[cur] ? cur : '';
   var rows = _bwRows();
   document.getElementById('bw-count').textContent = rows.length + ' ករណី';
-  document.getElementById('bw-table').innerHTML = _bwTableHtml(rows);
+  _bwLimit = BW_PAGE;
+  _bwRender(rows);
 }
+var BW_PAGE = 25, _bwLimit = 25;
+function _bwRender(rows) {
+  rows = rows || _bwRows();
+  var tot = rows.length, show = Math.min(_bwLimit, tot);
+  document.getElementById('bw-count').textContent = tot + ' ករណី';
+  var more = '';
+  if (tot > _bwLimit) {
+    more = '<div style="display:flex;align-items:center;justify-content:center;gap:10px;flex-wrap:wrap;padding:14px;border-top:1px solid #E2E8F0">' +
+      '<span style="font-size:13px;font-weight:800;color:#334155">បង្ហាញ ' + show + ' / ' + tot + ' ករណី</span>' +
+      '<button class="btn btn-ghost" onclick="bwShowMore()">⬇️ បង្ហាញបន្ថែម ' + Math.min(BW_PAGE, tot - show) + '</button>' +
+      '<button class="btn btn-ghost" onclick="bwShowMore(true)">បង្ហាញទាំងអស់ (' + tot + ')</button></div>';
+  } else if (tot > BW_PAGE) {
+    more = '<div style="text-align:center;padding:12px;font-size:13px;font-weight:800;color:#334155;border-top:1px solid #E2E8F0">បង្ហាញទាំងអស់ ' + tot + ' ករណី · <a href="#" onclick="bwShowLess();return false" style="color:#0369A1">បង្ហាញតែ ' + BW_PAGE + '</a></div>';
+  }
+  document.getElementById('bw-table').innerHTML = _bwTableHtml(rows, _bwLimit) + more;
+}
+function bwShowMore(all) { _bwLimit = all ? 1e9 : _bwLimit + BW_PAGE; _bwRender(); }
+function bwShowLess() { _bwLimit = BW_PAGE; _bwRender(); }
 function _bwRangeLabel() {
   var f = document.getElementById('bw-from')?.value || '', t = document.getElementById('bw-to')?.value || '', w = document.getElementById('bw-ward');
   var wl = w && w.value ? ' · ' + (w.value === '__none' ? 'មិនបញ្ជាក់' : w.value) : '';
