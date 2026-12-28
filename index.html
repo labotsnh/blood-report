@@ -192,7 +192,14 @@ body{font-family:Noto Sans Khmer,sans-serif;background:var(--bg);color:var(--tex
 .lab-chips{display:flex;flex-wrap:wrap;gap:6px;align-items:center;margin-top:6px}
 .lab-chips:empty{display:none}
 .lab-chips-t{font-size:11px;font-weight:800;color:#64748B;flex-basis:100%}
-.bag-row .fld:has(> .lab-chips){grid-column:span 3}
+/* inside a Bag row: staff dropdown and its quick picks sit on ONE line, level with the other fields */
+.bag-row .fld:has(> .lab-chips){grid-column:span 5;display:flex;flex-direction:row;flex-wrap:wrap;align-items:center;gap:6px 10px}
+.bag-row .fld:has(> .lab-chips) > label:first-child{flex:0 0 100%}
+.bag-row .fld:has(> .lab-chips) > select,.bag-row .fld:has(> .lab-chips) > input{flex:0 0 150px;width:150px !important;min-width:0}
+.bag-row .fld:has(> .lab-chips) > .lab-chips{margin-top:0;flex:1 1 220px;flex-wrap:wrap;gap:6px;padding:4px 2px}
+.bag-row .fld:has(> .lab-chips) > .lab-chips .lab-chips-t{flex:0 0 auto;white-space:nowrap}
+.bag-row .lab-chip{padding:5px 10px;font-size:12.5px}
+.bag-row .fld:has(> .lab-chips) > .lab-chips .lab-chip{flex:0 0 auto}
 .lab-chip{border:none;cursor:pointer;font-family:JetBrains Mono,monospace;font-size:13px;font-weight:800;color:#0C4A6E;padding:6px 12px;border-radius:999px;
   background:linear-gradient(145deg,#F4F7FB,#E3EAF3);box-shadow:3px 3px 7px rgba(140,156,182,.55),-3px -3px 7px #fff;transition:all .12s}
 .lab-chip:hover{transform:translateY(-1px)}
@@ -1021,17 +1028,17 @@ function showPage(id) {
   document.querySelectorAll('.page').forEach(p => p.classList.remove('active'));
   document.querySelectorAll('.nav-tab').forEach(t => t.classList.remove('active'));
   document.getElementById(id).classList.add('active');
-  const tabs = document.querySelectorAll('.nav-tab');
-  if (id === 'pg-entry')  tabs[0].classList.add('active');
-  if (id === 'pg-main')   { tabs[1].classList.add('active'); loadRecords(); }
-  if (id === 'pg-daily')  { tabs[2].classList.add('active'); buildDailyReport(); loadStock(true); }
-  if (id === 'pg-stock')  { tabs[3].classList.add('active'); loadStock(); }
-  if (id === 'pg-import') tabs[4].classList.add('active');
-  if (id === 'pg-manage') { tabs[5].classList.add('active'); loadDoctors(); loadWards(); }
-  if (id === 'pg-report') { tabs[6].classList.add('active'); buildReport(); }
-  if (id === 'pg-users')  { tabs[7].classList.add('active'); loadUsers(); }
-  if (id === 'pg-trash')  { tabs[8].classList.add('active'); loadTrash(); }
-  if (id === 'pg-audit')  { tabs[9].classList.add('active'); loadAudit(); }
+  // highlight the tab whose onclick opens this page (not by position, so tabs can be added/removed safely)
+  const tab = Array.from(document.querySelectorAll('.nav-tab')).find(t => (t.getAttribute('onclick') || '').indexOf("showPage('" + id + "')") >= 0);
+  if (tab) tab.classList.add('active');
+  if (id === 'pg-main')   loadRecords();
+  if (id === 'pg-daily')  { buildDailyReport(); loadStock(true); }
+  if (id === 'pg-stock')  loadStock();
+  if (id === 'pg-manage') { loadDoctors(); loadWards(); }
+  if (id === 'pg-report') buildReport();
+  if (id === 'pg-users')  loadUsers();
+  if (id === 'pg-trash')  loadTrash();
+  if (id === 'pg-audit')  loadAudit();
 }
 
 // ═══════════════════════════════════════════
@@ -5870,7 +5877,6 @@ if (SB_URL && SB_URL !== 'https://eafafsasgootmplemioi.supabase.co' && SB_KEY) l
       <button class="nav-tab" onclick="showPage('pg-main')">📊 Main File</button>
       <button class="nav-tab" onclick="showPage('pg-daily')">📅 Daily Report</button>
       <button class="nav-tab" onclick="showPage('pg-stock')">📦 ស្តុក<span class="nav-badge" id="stock-nav-badge" style="display:none"></span></button>
-      <button class="nav-tab" onclick="showPage('pg-import')">📂 Import Excel</button>
       <button class="nav-tab" onclick="showPage('pg-manage')">⚙️ Management</button>
       <button class="nav-tab" onclick="showPage('pg-report')">📊 Report</button>
       <button class="nav-tab" id="nav-users" style="display:none" onclick="showPage('pg-users')">👥 Users</button>
@@ -9239,7 +9245,7 @@ function _bwGroups(rows) {
   });
   return out;
 }
-function _bwTableHtml(rows) {
+function _bwTableHtml(rows, limit) {   // limit = max data rows to draw on screen (print / Excel pass none → everything)
   if (!rows.length) return '<div class="empty"><div class="ei">📭</div><p>គ្មានទិន្នន័យក្នុងចន្លោះនេះទេ</p></div>';
   var th = 'padding:9px 10px;text-align:left;white-space:nowrap;background:#0C4A6E;color:white;font-size:12px';
   var td = 'padding:7px 10px;border-bottom:1px solid #E2E8F0;font-size:12.5px;vertical-align:top;max-width:none;overflow:visible;text-overflow:clip;white-space:normal';
@@ -9247,10 +9253,14 @@ function _bwTableHtml(rows) {
   var h = '<table style="width:100%;border-collapse:collapse"><thead><tr><th style="' + th + '">#</th>' +
     _BW_HDR.map(function(t, i) { return '<th style="' + th + (i >= 4 && i <= 9 && i !== 6 ? ';text-align:center' : '') + '">' + t + '</th>'; }).join('') + '</tr></thead><tbody>';
   var G = { n: 0, xm: 0, used: 0, back: 0, ret: 0, cannot: 0 }, k = 0;
+  var _bwFull = true;
   _bwGroups(rows).forEach(function(g) {
+    if (limit && k >= limit) { _bwFull = false; return; }
     h += '<tr><td colspan="' + (_BW_HDR.length + 1) + '" style="padding:8px 10px;background:#E0F2FE;color:#0C4A6E;font-weight:900;font-size:13px;border-bottom:1px solid #BAE6FD">🏥 ' + eH(g.ward) + ' <span style="font-weight:700;font-size:11.5px;color:#475569">· ' + g.tot.n + ' ករណី</span></td></tr>';
+    var _gShown = 0;
     g.rows.forEach(function(r) {
-      k++;
+      if (limit && k >= limit) return;
+      k++; _gShown++;
       h += '<tr><td style="' + td + ';color:#94A3B8">' + k + '</td>' +
         '<td style="' + td + ';white-space:nowrap">' + eH(r.date || '-') + '</td>' +
         '<td style="' + td + '">' + eH(r.ward) + '</td>' +
@@ -9271,10 +9281,11 @@ function _bwTableHtml(rows) {
         '<td style="padding:8px 10px;text-align:center">' + t.back + '</td><td style="padding:8px 10px;text-align:center">' + t.ret + '</td>' +
         '<td style="padding:8px 10px;text-align:center">' + t.cannot + '</td><td colspan="2"></td></tr>';
     };
+    if (_gShown < g.rows.length) { _bwFull = false; return; }   // ward cut off by the limit → no subtotal yet
     h += sub(g.tot, 'សរុប ' + eH(g.ward) + ' (' + g.tot.n + ' ករណី)', '#F1F5F9');
     Object.keys(G).forEach(function(key) { G[key] += g.tot[key]; });
   });
-  h += sub0(G);
+  if (_bwFull) h += sub0(G);
   function sub0(t) {
     return '<tr style="background:#0C4A6E;color:white;font-weight:900"><td colspan="5" style="padding:10px;text-align:right;font-size:13px;color:white;font-family:inherit">សរុបទាំងអស់ (' + t.n + ' ករណី)</td>' +
       '<td style="padding:10px;text-align:center">' + t.xm + '</td><td style="padding:10px;text-align:center">' + t.used + '</td><td></td>' +
@@ -9299,8 +9310,27 @@ function buildByWard() {
   sel.value = wards[cur] ? cur : '';
   var rows = _bwRows();
   document.getElementById('bw-count').textContent = rows.length + ' ករណី';
-  document.getElementById('bw-table').innerHTML = _bwTableHtml(rows);
+  _bwLimit = BW_PAGE;
+  _bwRender(rows);
 }
+var BW_PAGE = 25, _bwLimit = 25;
+function _bwRender(rows) {
+  rows = rows || _bwRows();
+  var tot = rows.length, show = Math.min(_bwLimit, tot);
+  document.getElementById('bw-count').textContent = tot + ' ករណី';
+  var more = '';
+  if (tot > _bwLimit) {
+    more = '<div style="display:flex;align-items:center;justify-content:center;gap:10px;flex-wrap:wrap;padding:14px;border-top:1px solid #E2E8F0">' +
+      '<span style="font-size:13px;font-weight:800;color:#334155">បង្ហាញ ' + show + ' / ' + tot + ' ករណី</span>' +
+      '<button class="btn btn-ghost" onclick="bwShowMore()">⬇️ បង្ហាញបន្ថែម ' + Math.min(BW_PAGE, tot - show) + '</button>' +
+      '<button class="btn btn-ghost" onclick="bwShowMore(true)">បង្ហាញទាំងអស់ (' + tot + ')</button></div>';
+  } else if (tot > BW_PAGE) {
+    more = '<div style="text-align:center;padding:12px;font-size:13px;font-weight:800;color:#334155;border-top:1px solid #E2E8F0">បង្ហាញទាំងអស់ ' + tot + ' ករណី · <a href="#" onclick="bwShowLess();return false" style="color:#0369A1">បង្ហាញតែ ' + BW_PAGE + '</a></div>';
+  }
+  document.getElementById('bw-table').innerHTML = _bwTableHtml(rows, _bwLimit) + more;
+}
+function bwShowMore(all) { _bwLimit = all ? 1e9 : _bwLimit + BW_PAGE; _bwRender(); }
+function bwShowLess() { _bwLimit = BW_PAGE; _bwRender(); }
 function _bwRangeLabel() {
   var f = document.getElementById('bw-from')?.value || '', t = document.getElementById('bw-to')?.value || '', w = document.getElementById('bw-ward');
   var wl = w && w.value ? ' · ' + (w.value === '__none' ? 'មិនបញ្ជាក់' : w.value) : '';
