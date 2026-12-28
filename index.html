@@ -192,7 +192,14 @@ body{font-family:Noto Sans Khmer,sans-serif;background:var(--bg);color:var(--tex
 .lab-chips{display:flex;flex-wrap:wrap;gap:6px;align-items:center;margin-top:6px}
 .lab-chips:empty{display:none}
 .lab-chips-t{font-size:11px;font-weight:800;color:#64748B;flex-basis:100%}
-.bag-row .fld:has(> .lab-chips){grid-column:span 3}
+/* inside a Bag row: staff dropdown and its quick picks sit on ONE line, level with the other fields */
+.bag-row .fld:has(> .lab-chips){grid-column:span 5;display:flex;flex-direction:row;flex-wrap:wrap;align-items:center;gap:6px 10px}
+.bag-row .fld:has(> .lab-chips) > label:first-child{flex:0 0 100%}
+.bag-row .fld:has(> .lab-chips) > select,.bag-row .fld:has(> .lab-chips) > input{flex:0 0 150px;width:150px !important;min-width:0}
+.bag-row .fld:has(> .lab-chips) > .lab-chips{margin-top:0;flex:1 1 220px;flex-wrap:wrap;gap:6px;padding:4px 2px}
+.bag-row .fld:has(> .lab-chips) > .lab-chips .lab-chips-t{flex:0 0 auto;white-space:nowrap}
+.bag-row .lab-chip{padding:5px 10px;font-size:12.5px}
+.bag-row .fld:has(> .lab-chips) > .lab-chips .lab-chip{flex:0 0 auto}
 .lab-chip{border:none;cursor:pointer;font-family:JetBrains Mono,monospace;font-size:13px;font-weight:800;color:#0C4A6E;padding:6px 12px;border-radius:999px;
   background:linear-gradient(145deg,#F4F7FB,#E3EAF3);box-shadow:3px 3px 7px rgba(140,156,182,.55),-3px -3px 7px #fff;transition:all .12s}
 .lab-chip:hover{transform:translateY(-1px)}
