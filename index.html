@@ -2544,7 +2544,7 @@ var _stockFilter = 'active';
 // "ក្នុងស្តុក" = really on the shelf: active, bags left, and not past its expiry date (the table labels
 // a batch expiring today as ផុតហើយ). Emptied and expired batches have their own chips / "all".
 function _isInStock(b) {
-  if (b.status !== 'active' || (b.qty_remaining || 0) <= 0) return false;
+  if (b.status !== 'active' || _availableQty(b) <= 0) return false;   // bags earmarked by an X-match are 🟡, not 🟢
   return !b.expiry_date || _daysUntil(b.expiry_date) > 0;
 }
 function _isEmptyBatch(b) { return b.status === 'active' && (b.qty_remaining || 0) <= 0; }
@@ -2810,6 +2810,52 @@ function _bagState(rec, sfx) {
   if (used) return 'used';
   return 'reserved';
 }
+// The batch that currently holds THIS bag slot's X-match reservation, looked up from the OLD record.
+// Tolerates a changed Group/ប្រភេទ/code (the saved batch label is trusted first), so a reservation
+// is never left behind just because the lookup keys no longer match.
+function _findHeldBatch(oldRec, sfx) {
+  if (!oldRec) return null;
+  var label = oldRec['bag_batch_no' + sfx], code = oldRec['blood_code' + sfx];
+  var held = function(b) { return (b.qty_reserved || 0) > 0; };
+  var b = null;
+  if (label) b = allStock.find(function(x) { return (x.batch_no || ('#' + x.id)) === label && held(x); });
+  if (!b && code) b = allStock.find(function(x) { return x.batch_no === code && held(x); });
+  return b || null;
+}
+async function _adjustBatch(batch, remDelta, resDelta, event) {
+  batch.qty_remaining = Math.max(0, (batch.qty_remaining || 0) + remDelta);
+  batch.qty_reserved  = Math.max(0, (batch.qty_reserved  || 0) + resDelta);
+  await stockUpdate(batch.id, { qty_remaining: batch.qty_remaining, qty_reserved: batch.qty_reserved });
+  logStockAudit('update', batch.id, null, { event: event, qty_remaining: batch.qty_remaining, qty_reserved: batch.qty_reserved });
+}
+// A patient record is deleted → every bag still only X-matched (not used) goes back to 🟢 ក្នុងស្តុក.
+// (Bags already ticked យកប្រើ were physically dispensed, so they are left as they are.)
+async function releaseReservationsOf(rec) {
+  if (!rec) return 0;
+  if (!_stockLoaded) { try { await loadStock(true); } catch (e) {} }
+  var n = 0;
+  for (var i = 0; i < BAG_SFXS.length; i++) {
+    var sfx = BAG_SFXS[i];
+    if (_bagState(rec, sfx) !== 'reserved') continue;
+    var b = _findHeldBatch(rec, sfx);
+    if (b) { try { await _adjustBatch(b, 0, -1, 'release_on_delete'); n++; } catch (e) { console.warn('release failed', e.message); } }
+  }
+  return n;
+}
+// Restoring a deleted record from Trash → its X-matched bags are earmarked again (if still available).
+async function reserveReservationsOf(rec) {
+  if (!rec) return 0;
+  if (!_stockLoaded) { try { await loadStock(true); } catch (e) {} }
+  var n = 0, upd = {};
+  for (var i = 0; i < BAG_SFXS.length; i++) {
+    var sfx = BAG_SFXS[i];
+    if (_bagState(rec, sfx) !== 'reserved') continue;
+    var b = _pickStockUnit(rec['grp' + sfx], rec['blood_type' + sfx], rec['blood_code' + sfx]);
+    if (b) { try { await _adjustBatch(b, 0, +1, 're_reserve_on_restore'); upd['bag_batch_no' + sfx] = b.batch_no || ('#' + b.id); n++; } catch (e) {} }
+  }
+  if (n) { try { await sbUpdate(rec.id, upd); } catch (e) {} }
+  return n;
+}
 function _noStockWarning(grp, type) {
   return '⚠️ គ្មានស្តុក ' + grp + ' / ' + type + ' សកម្មទេ — សូមបញ្ចូលស្តុក ឬកែត្រឹមត្រូវដោយដៃនៅ 📦 ស្តុក';
 }
@@ -2842,6 +2888,18 @@ async function applyStockDeltas(oldRec, newRec) {
     var bkey = 'bag_batch_no' + sfx;
     var oldState = _bagState(oldRec, sfx);
     var newState = _bagState(newRec, sfx);
+    if (oldState === 'reserved' && newState === 'reserved' && oldRec &&
+        (oldRec['grp'+sfx] !== newRec['grp'+sfx] || oldRec['blood_type'+sfx] !== newRec['blood_type'+sfx] || (oldRec['blood_code'+sfx] || '') !== (newRec['blood_code'+sfx] || ''))) {
+      // Still X-matched but a different bag now: give the old one back to 🟢, hold the new one.
+      try {
+        var oh = _findHeldBatch(oldRec, sfx);
+        if (oh) await adjust(oh, 0, -1, 'release_changed');
+        var pn = _pickStockUnit(newRec['grp'+sfx], newRec['blood_type'+sfx], newRec['blood_code'+sfx]);
+        if (pn) { await adjust(pn, 0, +1, 'reserve_changed'); newRec['bag_batch_no'+sfx] = pn.batch_no || ('#'+pn.id); }
+        else { newRec['bag_batch_no'+sfx] = null; warnings.push(_noStockWarning(newRec['grp'+sfx], newRec['blood_type'+sfx])); }
+      } catch (e) { warnings.push('កែតម្រូវស្តុកបរាជ័យ (Bag ' + (i + 1) + '): ' + e.message); }
+      continue;
+    }
     if (oldState === newState) continue; // nothing changed for this bag slot
 
     var bloodCode = newRec['blood_code'+sfx] || (oldRec && oldRec['blood_code'+sfx]);
@@ -2860,19 +2918,19 @@ async function applyStockDeltas(oldRec, newRec) {
         if (p2) { await adjust(p2, -1, 0, 'issue'); newRec[bkey] = p2.batch_no || ('#'+p2.id); }
         else warnings.push(_noStockWarning(grp, type));
       } else if (key === 'reserved>none') {
-        var b3 = _findBatchByLabel(oldLabel, grp, type);
+        var b3 = _findHeldBatch(oldRec, sfx);
         if (b3) await adjust(b3, 0, -1, 'release');
         newRec[bkey] = null;
       } else if (key === 'reserved>used') {
         // Converts the held reservation into an actual deduction of the SAME unit.
-        var b4 = _findBatchByLabel(oldLabel, grp, type);
+        var b4 = _findHeldBatch(oldRec, sfx) || _findBatchByLabel(oldLabel, grp, type);
         if (b4) await adjust(b4, -1, -1, 'issue_from_reserved');
       } else if (key === 'reserved>returned') {
         // Decided not to use it after all — release the hold, it never left the fridge.
-        var b5 = _findBatchByLabel(oldLabel, grp, type);
+        var b5 = _findHeldBatch(oldRec, sfx);   // back to 🟢 ក្នុងស្តុក
         if (b5) await adjust(b5, 0, -1, 'release_unused');
       } else if (key === 'reserved>wasted') {
-        var b6 = _findBatchByLabel(oldLabel, grp, type);
+        var b6 = _findHeldBatch(oldRec, sfx) || _findBatchByLabel(oldLabel, grp, type);
         if (b6) await adjust(b6, -1, -1, 'waste_reserved');
       } else if (key === 'used>reserved') {
         // Undo the "យកប្រើ" tick — back to held, not fully free.
@@ -3309,6 +3367,38 @@ function stockEntryMore() { _stockEntryLimit += 20; buildStockEntryTable(); }
 function stockEntryAll()  { _stockEntryLimit = 100000; buildStockEntryTable(); }
 function stockEntryLess() { _stockEntryLimit = 20; buildStockEntryTable(); }
 function stockListLess() { _stockListLimit = 20; buildStockPage(); }
+// Admin tool: find X-match reservations that no patient record accounts for any more (left behind by
+// older saves/deletes) and give those bags back to 🟢 ក្នុងស្តុក. It only ever RELEASES holds — never adds.
+async function stockReconcileReserved() {
+  if (!_isAdminUser()) { showToast('⛔ សម្រាប់ Admin ប៉ុណ្ណោះ', 'err'); return; }
+  showToast('កំពុងពិនិត្យ X-match…', 'info');
+  await loadStock(true);
+  var recs = await sbSelect(); recs = (recs || []).filter(function(r) { return !r.deleted_at; });
+  var expected = {}, unmatched = {};
+  recs.forEach(function(r) {
+    BAG_SFXS.forEach(function(sfx) {
+      if (_bagState(r, sfx) !== 'reserved') return;
+      var label = r['bag_batch_no' + sfx], code = r['blood_code' + sfx];
+      var b = allStock.find(function(x) { return label ? (x.batch_no || ('#' + x.id)) === label : (code && x.batch_no === code); });
+      if (b) expected[b.id] = (expected[b.id] || 0) + 1;
+      else { var k = r['grp' + sfx] + '|' + r['blood_type' + sfx]; unmatched[k] = (unmatched[k] || 0) + 1; }
+    });
+  });
+  var leaks = [];
+  allStock.forEach(function(b) {
+    var res = b.qty_reserved || 0; if (res <= 0) return;
+    var slack = unmatched[b.grp + '|' + b.blood_type] || 0;          // records we could not tie to a batch might own it
+    var leak = res - (expected[b.id] || 0) - slack;
+    if (leak > 0) leaks.push({ b: b, n: leak });
+  });
+  if (!leaks.length) { showToast('✅ X-match ត្រឹមត្រូវទាំងអស់ — គ្មានអ្វីជាប់ទេ', 'ok'); return; }
+  var total = leaks.reduce(function(a, x) { return a + x.n; }, 0);
+  var list = leaks.slice(0, 15).map(function(x) { return '• ' + (x.b.batch_no || ('#' + x.b.id)) + ' (' + x.b.grp + ' ' + x.b.blood_type + ') ' + x.n + ' Bag'; }).join('\n');
+  if (!confirm('រកឃើញ ' + total + ' Bag ជាប់ X-match ដោយគ្មាន record អ្នកជំងឺណាកាន់ (' + leaks.length + ' Batch):\n' + list + (leaks.length > 15 ? '\n…' : '') + '\n\nបញ្ជូនត្រឡប់ទៅ 🟢 ក្នុងស្តុកវិញ?')) return;
+  for (var i = 0; i < leaks.length; i++) { try { await _adjustBatch(leaks[i].b, 0, -leaks[i].n, 'reconcile_release'); } catch (e) { showToast('❌ ' + e.message, 'err'); } }
+  buildStockPage();
+  showToast('✅ បានបញ្ជូន ' + total + ' Bag ត្រឡប់ចូលស្តុកវិញ', 'ok');
+}
 function stockSetFilter(f) { _stockFilter = f; buildStockPage(); }
 // From the near-expiry banner: show the "ជិតផុតកំណត់" batches (optionally one Group) in the list below
 function stockJumpNear(g) {
@@ -4132,6 +4222,7 @@ async function restoreRecord(id) {
   if (!confirm('Restore record នេះ ត្រឡប់ទៅ Main File វិញ?')) return;
   try {
     await sbUpdate(id, { deleted_at: null, deleted_by: null });
+    try { var _rr = (await sbSelect('id=eq.' + id) || [])[0]; if (_rr) await reserveReservationsOf(_rr); } catch (e) {}
     logAudit('restore', id, null, null);
     showToast('♻️ Restored ទៅ Main File វិញហើយ', 'ok');
     await loadTrash();
@@ -4452,6 +4543,7 @@ async function delRec(id) {
   try {
     const rec = allRecs.find(r => r.id === id);
     try {
+      await releaseReservationsOf(rec);   // its X-matched (not used) bags go back to 🟢 ក្នុងស្តុក
       await sbUpdate(id, {
         deleted_at: new Date().toISOString(),
         deleted_by: currentUser ? (currentUser.full_name || currentUser.username) : null
@@ -6502,6 +6594,8 @@ if (SB_URL && SB_URL !== 'https://eafafsasgootmplemioi.supabase.co' && SB_KEY) l
       <div><b>🔴 ផុតកំណត់</b> ៖ សាក់ឈាមក្នុងស្តុក ដែលផុតកំណត់។</div>
       <div><b>⬜ អស់ស្តុក</b> ៖ Group ឈាមដែលនៅក្រោមកម្រិតកំណត់ (ដូចជា Group A សល់ក្រោម 10 Bag គឺអស់ស្តុក)។ កែកម្រិតបាននៅប្រអប់ "ស្តុកទាប" ខាងលើ។</div>
       <div><b>🗑️ បានបោះបង់</b> ៖ មានការកែប្រែ ឬលុបដោយ admin។</div>
+      <div style="margin-top:8px;padding-top:8px;border-top:1px dashed var(--border)"><b>🔧 ពិនិត្យ X-match ជាប់</b> (Admin) ៖ រក Bag ដែលជាប់ 🟡 ដោយគ្មាន record អ្នកជំងឺកាន់ ហើយបញ្ជូនត្រឡប់ទៅ 🟢។
+        <button type="button" class="btn btn-ghost" onclick="stockReconcileReserved()" style="margin-left:6px">🔧 ពិនិត្យ</button></div>
     </details>
     <div class="card" style="padding:0;overflow:hidden;margin-bottom:12px">
       <div id="stock-table" style="overflow-x:auto"></div>
