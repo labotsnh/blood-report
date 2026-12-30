@@ -800,6 +800,9 @@ async function saveProfile() {
   finally { var b2 = document.getElementById('profSave'); if (b2) { b2.disabled = false; b2.textContent = '💾 រក្សាទុក'; } }
 }
 
+document.addEventListener('DOMContentLoaded', function() {
+  try { if (sessionStorage.getItem('tsnhl_idle_out')) { sessionStorage.removeItem('tsnhl_idle_out'); setTimeout(function() { showLoginErr('⏱️ បាន Logout ស្វ័យប្រវត្តិ ព្រោះគ្មានសកម្មភាព 10 នាទី — សូម Login ម្តងទៀត'); }, 50); } } catch (e) {}
+});
 function showLoginErr(msg) {
   var err = document.getElementById('login_err');
   err.textContent = msg; err.style.display = 'block';
@@ -829,6 +832,7 @@ function startApp() {
     if (dbBadge) topbarInner.insertBefore(bar, dbBadge); else topbarInner.appendChild(bar);
   }
   renderUserChip();
+  startIdleWatch();
   _checkWebAuthnSupport();
   // Apply staff restrictions
   if (!isAdmin) applyStaffRestrictions();
@@ -900,12 +904,40 @@ function applyStaffRestrictions() {
   }
 }
 
-function doLogout() {
-  if (!confirm('Logout ចេញ​ ឬ?')) return;
-  logAuditEvent('logout');
+function doLogout(auto) {
+  if (!auto && !confirm('Logout ចេញ​ ឬ?')) return;
+  logAuditEvent('logout', auto ? { reason: 'idle_timeout' } : undefined);
   currentUser = null;
   sessionStorage.removeItem('tsnhl_user');
   location.reload();
+}
+
+// ── Auto logout after 10 minutes with no activity (a 60 s warning shows first) ──
+var IDLE_LIMIT_MS = 10 * 60 * 1000, IDLE_WARN_MS = 60 * 1000, _idleLast = Date.now(), _idleOn = false;
+function startIdleWatch() {
+  if (_idleOn) return; _idleOn = true; _idleLast = Date.now();
+  ['mousemove', 'mousedown', 'keydown', 'touchstart', 'wheel', 'scroll', 'click'].forEach(function(ev) {
+    window.addEventListener(ev, function() { _idleLast = Date.now(); _idleWarn(false); }, { passive: true, capture: true });
+  });
+  setInterval(_idleTick, 1000);
+  document.addEventListener('visibilitychange', function() { if (!document.hidden) _idleTick(); });
+}
+function _idleWarn(show, secs) {
+  var el = document.getElementById('idleWarn');
+  if (!show) { if (el) el.remove(); return; }
+  if (!el) {
+    el = document.createElement('div'); el.id = 'idleWarn';
+    el.style.cssText = 'position:fixed;left:50%;bottom:22px;transform:translateX(-50%);z-index:100000;background:#7F1D1D;color:white;border-radius:14px;padding:12px 18px;box-shadow:0 10px 30px rgba(0,0,0,.4);font-weight:700;font-size:14px;display:flex;align-items:center;gap:14px';
+    el.innerHTML = '<span id="idleWarnTxt"></span><button type="button" onclick="_idleLast=Date.now();_idleWarn(false)" style="border:none;border-radius:9px;padding:7px 14px;font-weight:800;cursor:pointer;background:white;color:#7F1D1D">ប្រើបន្ត</button>';
+    document.body.appendChild(el);
+  }
+  document.getElementById('idleWarnTxt').textContent = '⏳ គ្មានសកម្មភាព — នឹង Logout ក្នុង ' + secs + ' វិនាទី';
+}
+function _idleTick() {
+  if (!currentUser) return;
+  var idle = Date.now() - _idleLast;
+  if (idle >= IDLE_LIMIT_MS) { _idleWarn(false); try { sessionStorage.setItem('tsnhl_idle_out', '1'); } catch (e) {} doLogout(true); }
+  else if (idle >= IDLE_LIMIT_MS - IDLE_WARN_MS) _idleWarn(true, Math.ceil((IDLE_LIMIT_MS - idle) / 1000));
 }
 
 function checkSession() {
