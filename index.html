@@ -64,6 +64,8 @@ body{font-family:Noto Sans Khmer,sans-serif;background:var(--bg);color:var(--tex
 .nav-tab.active{background:var(--red);color:white;box-shadow:3px 3px 8px var(--nm-lo),-2px -2px 6px var(--nm-hi)}
 .nav-badge{display:inline-block;min-width:18px;margin-left:6px;padding:0 6px;border-radius:999px;background:#F59E0B;color:#451A03;font-size:11px;font-weight:900;line-height:18px;text-align:center;animation:blink 1.6s infinite}
 .db-badge{display:flex;align-items:center;gap:6px;background:linear-gradient(135deg,#0A5A8A,#06507A);box-shadow:4px 4px 9px var(--nm-lo),-4px -4px 9px var(--nm-hi);border:none;border-radius:999px;padding:8px 14px;font-size:11px;font-family:JetBrains Mono,monospace;color:rgba(255,255,255,.7);cursor:pointer;transition:all .2s}
+.logout-badge{background:linear-gradient(135deg,#C93030,#A31F1F);color:#fff;font-weight:800;min-width:100px;min-height:34px;box-sizing:border-box;justify-content:center}
+.logout-badge .lo-t{color:#fff}
 .db-badge:active{box-shadow:inset 3px 3px 7px var(--nm-lo),inset -3px -3px 7px var(--nm-hi)}
 .db-dot{width:7px;height:7px;border-radius:50%;background:var(--green);animation:blink 2s infinite}
 @keyframes blink{0%,100%{opacity:1}50%{opacity:.4}}
@@ -828,8 +830,8 @@ function startApp() {
     bar.style.cssText = 'display:flex;align-items:center;gap:6px;padding:6px 14px;margin-left:12px;background:rgba(255,255,255,.15);border-radius:20px;white-space:nowrap';
     bar.innerHTML = '<span id="userChip" onclick="openProfile()" title="មើល / កែ Profile របស់ខ្ញុំ" style="display:flex;align-items:center;gap:7px;cursor:pointer;font-size:13px;color:white;font-weight:700"></span>' +
       '<button id="setupFaceBtn" onclick="registerFaceLogin()" title="ចុះឈ្មោះ Face ID / Fingerprint លើ Device នេះ" style="display:none;background:rgba(255,255,255,.2);border:none;border-radius:14px;padding:3px 9px;font-size:11px;color:white;cursor:pointer;margin-left:2px">🔒</button>';
-    var dbBadge = topbarInner.querySelector('.db-badge');
-    if (dbBadge) topbarInner.insertBefore(bar, dbBadge); else topbarInner.appendChild(bar);
+    var loBtn = document.getElementById('logoutBtn');
+    if (loBtn) topbarInner.insertBefore(bar, loBtn); else topbarInner.appendChild(bar);
   }
   renderUserChip();
   startIdleWatch();
@@ -6190,12 +6192,12 @@ if (SB_URL && SB_URL !== 'https://eafafsasgootmplemioi.supabase.co' && SB_KEY) l
       <button class="nav-tab" id="nav-users" style="display:none" onclick="showPage('pg-users')">👥 Users</button>
       <button class="nav-tab" id="nav-trash" style="display:none" onclick="showPage('pg-trash')">🗑️ Trash</button>
       <button class="nav-tab" id="nav-audit" style="display:none" onclick="showPage('pg-audit')">🕵️ Audit Log</button>
-      <button onclick="doLogout()" style="background:rgba(220,38,38,.85);color:white;border:none;border-radius:8px;padding:7px 14px;font-size:12px;font-weight:700;cursor:pointer;margin-left:8px" title="Logout">🚪 Logout</button>
+      <div class="db-badge" onclick="resetConnection()" title="Click to reset connection" style="margin-left:8px">
+        <div class="db-dot" id="dbDot"></div>
+        <span id="dbLabel">Connected</span>
+      </div>
     </div>
-    <div class="db-badge" onclick="resetConnection()" title="Click to reset connection">
-      <div class="db-dot" id="dbDot"></div>
-      <span id="dbLabel">Connected</span>
-    </div>
+    <button type="button" id="logoutBtn" class="db-badge logout-badge" onclick="doLogout()" title="Logout"><span>🚪</span><span class="lo-t">Logout</span></button>
   </div>
 </div>
 
