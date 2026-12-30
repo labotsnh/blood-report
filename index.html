@@ -3084,7 +3084,7 @@ function buildStockPage() {
     { k:'reserved', label:'🟡 X-match រួច', n: allStock.filter(function(b){return b.status==='active' && (b.qty_reserved||0)>0;}).length },
     { k:'near',     label:'⏳ ជិតផុតកំណត់', n: nearExp.length },
     { k:'expired',  label:'🔴 ផុតកំណត់', n: allStock.filter(function(b){return b.status==='expired';}).length },
-    { k:'empty',    label:'⬜ អស់ស្តុក', n: allStock.filter(_isEmptyBatch).length },
+    { k:'empty',    label:'⬜ អស់ស្តុក', n: lowList.length },   // = Groups (Group+ប្រភេទ) at or below the low-stock threshold
     { k:'discarded',label:'🗑️ បានបោះបង់', n: allStock.filter(function(b){return b.status==='discarded';}).length },
     { k:'all',      label:'គ្រប់ Batch ទាំងអស់', n: allStock.length },
   ];
@@ -3093,6 +3093,26 @@ function buildStockPage() {
     return '<button onclick="stockSetFilter(\'' + f.k + '\')" style="border:1.5px solid ' + (on?'#0369A1':'var(--border)') + ';background:' + (on?'#0369A1':'white') + ';color:' + (on?'white':'#334155') + ';border-radius:20px;padding:6px 13px;font-size:12px;font-weight:700;cursor:pointer">' + f.label + ' (' + f.n + ')</button>';
   }).join('');
 
+  // ── ⬜ អស់ស្តុក: not a batch list — the Groups whose available Bags are at/below the threshold ──
+  if (_stockFilter === 'empty' && !_stockSearch) {
+    var gEl0 = document.getElementById('stock-grp-chips'); if (gEl0) { gEl0.innerHTML = ''; gEl0.style.opacity = ''; }
+    document.getElementById('stock-list-count').textContent = lowList.length + ' Group';
+    var wrap0 = document.getElementById('stock-table');
+    if (!lowList.length) { wrap0.innerHTML = '<div class="empty"><div class="ei">✅</div><p>គ្មាន Group ណាក្រោមកម្រិតកំណត់ (≤ ' + threshold + ' Bag) ទេ</p></div>'; return; }
+    var th0 = 'padding:9px 12px;text-align:left;white-space:nowrap';
+    var h0 = '<table style="width:100%;border-collapse:collapse;font-size:13.5px"><thead><tr style="background:#0C4A6E;color:white">' +
+      '<th style="' + th0 + '">Group</th><th style="' + th0 + '">ប្រភេទ</th><th style="' + th0 + ';text-align:right">នៅសល់ (Bag)</th>' +
+      '<th style="' + th0 + ';text-align:right">កម្រិតកំណត់</th><th style="' + th0 + '">ស្ថានភាព</th></tr></thead><tbody>';
+    lowList.slice().sort(function(a, b) { return (a.qty - b.qty) || (STOCK_GRPS.indexOf(a.grp) - STOCK_GRPS.indexOf(b.grp)); }).forEach(function(x) {
+      h0 += '<tr style="border-bottom:1px solid var(--border)"><td style="padding:9px 12px;font-weight:900;color:' + (STOCK_GRP_COLOR[x.grp] || '#334155') + '">' + eH(x.grp) + '</td>' +
+        '<td style="padding:9px 12px;font-weight:700">' + eH(x.type) + '</td>' +
+        '<td style="padding:9px 12px;text-align:right;font-weight:900;color:#B91C1C;font-size:15px">' + x.qty + '</td>' +
+        '<td style="padding:9px 12px;text-align:right;color:var(--muted)">≤ ' + threshold + '</td>' +
+        '<td style="padding:9px 12px"><span style="background:' + (x.qty <= 0 ? '#FEE2E2;color:#B91C1C' : '#FEF3C7;color:#B45309') + ';padding:3px 11px;border-radius:12px;font-weight:800;font-size:12px">' + (x.qty <= 0 ? '⬜ អស់ស្តុក' : '⚠️ ជិតអស់ស្តុក') + '</span></td></tr>';
+    });
+    wrap0.innerHTML = h0 + '</tbody></table>';
+    return;
+  }
   // ── Batch table ──
   var q = _stockSearch.toLowerCase();
   function statusMatch(b) { return _stockStatusMatch(b); }
@@ -6474,6 +6494,15 @@ if (SB_URL && SB_URL !== 'https://eafafsasgootmplemioi.supabase.co' && SB_KEY) l
       <button type="button" class="btn btn-ghost" onclick="stockSearch()" style="white-space:nowrap">🔍 ស្វែងរក</button>
       <div id="stock-grp-chips" style="display:flex;align-items:center;gap:6px;flex-wrap:wrap;margin-left:auto"></div>
     </div>
+    <details id="stock-legend" open style="background:#F8FAFC;border:1.5px solid var(--border);border-radius:12px;padding:10px 16px;margin-bottom:12px;font-size:13px;line-height:1.9;color:#334155">
+      <summary style="cursor:pointer;font-weight:900;color:#0C4A6E">ℹ️ ន័យនៃស្ថានភាពនីមួយៗ</summary>
+      <div style="margin-top:6px"><b>🟢 ក្នុងស្តុក</b> ៖ ឈាមក្នុងស្តុកបានពីការ scan បញ្ចូលប្រចាំថ្ងៃ។</div>
+      <div><b>🟡 X-match រួច</b> ៖ ពេលបុគ្គលិកវាយលេខកូដណាមួយក្នុងប្រអប់ Bag 1 ឬ Bag 2 … ប្រព័ន្ធចាប់យកថាឈាមនោះបានធ្វើ X-match រួច។ បើសាក់ឈាមនោះមិនបានយកប្រើ (វិលចូលស្តុកវិញ) វានឹងត្រឡប់មក 🟢 ក្នុងស្តុកវិញ ដើម្បីជៀសវាងបាត់ និងផុតកំណត់។</div>
+      <div><b>⏳ ជិតផុតកំណត់</b> ៖ សាក់ឈាមជិតផុតកំណត់ ទាំង 🟢 ក្នុងស្តុក និង 🟡 X-match រួច។</div>
+      <div><b>🔴 ផុតកំណត់</b> ៖ សាក់ឈាមក្នុងស្តុក ដែលផុតកំណត់។</div>
+      <div><b>⬜ អស់ស្តុក</b> ៖ Group ឈាមដែលនៅក្រោមកម្រិតកំណត់ (ដូចជា Group A សល់ក្រោម 10 Bag គឺអស់ស្តុក)។ កែកម្រិតបាននៅប្រអប់ "ស្តុកទាប" ខាងលើ។</div>
+      <div><b>🗑️ បានបោះបង់</b> ៖ មានការកែប្រែ ឬលុបដោយ admin។</div>
+    </details>
     <div class="card" style="padding:0;overflow:hidden;margin-bottom:12px">
       <div id="stock-table" style="overflow-x:auto"></div>
     </div>
