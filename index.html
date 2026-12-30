@@ -961,6 +961,11 @@ async function loadUsers() {
   }
 }
 
+function _genPass() {   // easy to read out loud: no 0/O/1/l/I
+  var c = 'abcdefghjkmnpqrstuvwxyz23456789', o = '', a = new Uint32Array(6); crypto.getRandomValues(a);
+  for (var i = 0; i < 6; i++) o += c[a[i] % c.length];
+  return o;
+}
 function openUserModal(userId) {
   editUserId = (userId !== undefined && userId !== null) ? userId : null;
   document.getElementById('um_edit_id').value = editUserId !== null ? editUserId : '';
@@ -1053,7 +1058,7 @@ async function saveUser() {
         showToast('❌ Error ' + res.status + ': ' + errText, 'err');
         return;
       }
-      showToast('✅ User ត្រូវ​ បាន​ កែ​ ហើយ!', 'ok');
+      showToast('✅ User ត្រូវ​ បាន​ កែ​ ហើយ!' + (pass ? ' · Password ថ្មី៖ ' + pass : ''), 'ok');
     } else {
       var res2 = await fetch(SB_CONFIG.url + '/rest/v1/app_users', {
         method: 'POST',
@@ -1070,7 +1075,7 @@ async function saveUser() {
         showToast('❌ Error ' + res2.status + ': ' + errText2, 'err');
         return;
       }
-      showToast('✅ User ថ្មី​ ត្រូវ​ បាន​ បន្ថែម​!', 'ok');
+      showToast('✅ User ថ្មី​ ត្រូវ​ បាន​ បន្ថែម​! Password៖ ' + pass, 'ok');
     }
     closeUserModal(); loadUsers();
   } catch(e) { showToast('❌ ' + e.message, 'err'); }
@@ -9724,7 +9729,9 @@ function exportReportExcel() {
       <div><label style="font-size:12px;font-weight:700;color:#374151;display:block;margin-bottom:5px">📛 ឈ្មោះ​ពេញ</label>
         <input id="um_name" type="text" style="width:100%;padding:10px 14px;border:2px solid #E5E7EB;border-radius:9px;font-size:14px;outline:none;box-sizing:border-box;font-family:Noto Sans Khmer,sans-serif"></div>
       <div><label style="font-size:12px;font-weight:700;color:#374151;display:block;margin-bottom:5px">🔒 Password <span id="um_pw_note" style="color:#9CA3AF;font-weight:400">(ទុក​ ទទេ = មិន​ ផ្លាស់ប្ដូរ)</span></label>
-        <input id="um_pass" type="password" placeholder="password..." style="width:100%;padding:10px 14px;border:2px solid #E5E7EB;border-radius:9px;font-size:14px;outline:none;box-sizing:border-box"></div>
+        <div style="display:flex;gap:8px"><input id="um_pass" type="text" autocomplete="off" placeholder="password..." style="flex:1;min-width:0;padding:10px 14px;border:2px solid #E5E7EB;border-radius:9px;font-size:14px;outline:none;box-sizing:border-box;font-family:'JetBrains Mono',monospace">
+        <button type="button" onclick="document.getElementById('um_pass').value=_genPass()" title="បង្កើត Password ថ្មីដោយស្វ័យប្រវត្តិ" style="border:2px solid #E5E7EB;background:white;border-radius:9px;padding:0 12px;cursor:pointer;font-weight:700;white-space:nowrap">🎲 បង្កើត</button></div>
+        <div style="font-size:11px;color:#6B7280;margin-top:4px;line-height:1.5">ប្រព័ន្ធរក្សាតែ Password ដែលអ៊ិនគ្រីបរួច មិនអាចមើល Password ចាស់បានទេ។ បើបុគ្គលិកភ្លេច ដាក់ Password ថ្មីនៅទីនេះ ហើយប្រាប់គាត់។</div></div>
       <div><label style="font-size:12px;font-weight:700;color:#374151;display:block;margin-bottom:5px">🎭 Role</label>
         <select id="um_role" onchange="document.getElementById('um_permissions_section').style.display=this.value==='admin'?'none':''" style="width:100%;padding:10px 14px;border:2px solid #E5E7EB;border-radius:9px;font-size:14px;outline:none;cursor:pointer">
           <option value="staff">Staff (Data Entry + Edit)</option>
