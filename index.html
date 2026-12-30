@@ -729,25 +729,14 @@ async function doLogin() {
 // MY PROFILE — every signed-in user can edit their own photo, name, username and password
 // (admins still create / disable staff accounts on the 👥 Users page)
 // ═══════════════════════════════════════════
-function _avatarKey() { return 'tsnhl_avatar_' + (currentUser && currentUser.id); }
-function _myAvatar() { return (currentUser && currentUser.avatar) || localStorage.getItem(_avatarKey()) || ''; }
-function _avatarHtml(size, src, name, admin) {
-  var st = 'width:' + size + 'px;height:' + size + 'px;border-radius:50%;flex:0 0 auto;display:inline-flex;align-items:center;justify-content:center;overflow:hidden;font-weight:900;color:#0C4A6E;background:#E0F2FE;border:2px solid rgba(255,255,255,.7);font-size:' + Math.round(size * .45) + 'px';
-  if (src) return '<span style="' + st + '"><img src="' + src + '" style="width:100%;height:100%;object-fit:cover"></span>';
+function _avatarHtml(size, name, admin) {   // round badge: first letter of the name (👑 for admins)
+  var st = 'width:' + size + 'px;height:' + size + 'px;border-radius:50%;flex:0 0 auto;display:inline-flex;align-items:center;justify-content:center;font-weight:900;color:#0C4A6E;background:#E0F2FE;border:2px solid rgba(255,255,255,.7);font-size:' + Math.round(size * .45) + 'px';
   return '<span style="' + st + '">' + (admin ? '👑' : eH(String(name || '?').trim().charAt(0).toUpperCase())) + '</span>';
 }
 function renderUserChip() {
   var el = document.getElementById('userChip'); if (!el || !currentUser) return;
   var nm = currentUser.full_name || currentUser.username;
-  el.innerHTML = _avatarHtml(28, _myAvatar(), nm, currentUser.role === 'admin') + '<span>' + eH(nm) + '</span>';
-}
-async function loadMyAvatar() {
-  try {
-    var r = await fetch(SB_CONFIG.url + '/rest/v1/app_users?id=eq.' + currentUser.id + '&select=avatar', { headers: { 'apikey': SB_CONFIG.key, 'Authorization': 'Bearer ' + SB_CONFIG.key } });
-    if (!r.ok) return;
-    var j = await r.json();
-    if (j[0] && j[0].avatar) { currentUser.avatar = j[0].avatar; renderUserChip(); }
-  } catch (e) { /* avatar column not added yet — local copy is used */ }
+  el.innerHTML = _avatarHtml(28, nm, currentUser.role === 'admin') + '<span>' + eH(nm) + '</span>';
 }
 async function _checkMyPassword(pass) {
   var hash = await sha256(pass);
@@ -760,43 +749,24 @@ async function _checkMyPassword(pass) {
   var r2 = await fetch(SB_CONFIG.url + '/rest/v1/app_users?id=eq.' + currentUser.id + '&select=password_hash', { headers: { 'apikey': SB_CONFIG.key, 'Authorization': 'Bearer ' + SB_CONFIG.key } });
   var u = await r2.json(); return !!(u[0] && u[0].password_hash === hash);
 }
-var _profPhoto = null;   // new photo (data URL) chosen in the profile form; '' = remove
 function openProfile() {
   if (!currentUser) return;
-  _profPhoto = null;
   var ov = document.getElementById('profileOv');
   if (!ov) { ov = document.createElement('div'); ov.id = 'profileOv'; ov.style.cssText = 'position:fixed;inset:0;background:rgba(15,23,42,.55);z-index:10000;display:flex;align-items:center;justify-content:center;padding:14px;overflow:auto'; document.body.appendChild(ov); }
   var inp = 'width:100%;box-sizing:border-box;border:1.5px solid #CBD5E1;border-radius:9px;padding:9px 12px;font-size:14px;font-family:inherit;outline:none';
   var lb = 'display:block;font-size:12.5px;font-weight:800;color:#334155;margin:10px 0 4px';
   ov.innerHTML = '<div style="background:white;border-radius:18px;width:100%;max-width:420px;padding:20px 22px;box-shadow:0 20px 60px rgba(0,0,0,.35)">' +
     '<div style="display:flex;align-items:center;margin-bottom:6px"><h3 style="margin:0;font-size:17px;font-weight:900">👤 Profile របស់ខ្ញុំ</h3><button type="button" onclick="closeProfile()" style="margin-left:auto;border:none;background:none;font-size:20px;cursor:pointer;color:#64748B">✖</button></div>' +
-    '<div style="display:flex;align-items:center;gap:14px;margin:10px 0 4px"><div id="profAv">' + _avatarHtml(84, _myAvatar(), currentUser.full_name || currentUser.username, currentUser.role === 'admin') + '</div>' +
-    '<div style="display:flex;flex-direction:column;gap:6px"><label class="btn btn-ghost" style="cursor:pointer;margin:0">📷 ប្តូររូបថត<input type="file" accept="image/*" style="display:none" onchange="profPickPhoto(this)"></label>' +
-    '<button type="button" class="btn btn-ghost" onclick="profRemovePhoto()">🗑️ លុបរូបថត</button></div></div>' +
     '<label style="' + lb + '">ឈ្មោះបង្ហាញ (Name)</label><input id="prof_name" style="' + inp + '" value="' + eH(currentUser.full_name || '') + '">' +
     '<label style="' + lb + '">Username (សម្រាប់ Login)</label><input id="prof_user" autocapitalize="off" style="' + inp + '" value="' + eH(currentUser.username || '') + '">' +
     '<div style="margin-top:14px;padding-top:10px;border-top:1px dashed #CBD5E1;font-size:13px;font-weight:900;color:#0C4A6E">🔑 ប្តូរ Password <span style="font-weight:600;color:#64748B">(ទុកទទេ បើមិនប្តូរ)</span></div>' +
     '<label style="' + lb + '">Password បច្ចុប្បន្ន</label><input id="prof_pw0" type="password" autocomplete="current-password" style="' + inp + '">' +
-    '<label style="' + lb + '">Password ថ្មី (≥ 6 តួ)</label><input id="prof_pw1" type="password" autocomplete="new-password" style="' + inp + '">' +
+    '<label style="' + lb + '">Password ថ្មី</label><input id="prof_pw1" type="password" autocomplete="new-password" style="' + inp + '">' +
     '<label style="' + lb + '">បញ្ជាក់ Password ថ្មី</label><input id="prof_pw2" type="password" autocomplete="new-password" style="' + inp + '">' +
     '<div style="display:flex;gap:10px;justify-content:flex-end;margin-top:16px"><button type="button" class="btn btn-ghost" onclick="closeProfile()">បោះបង់</button>' +
     '<button type="button" id="profSave" onclick="saveProfile()" style="background:#0369A1;color:white;border:none;border-radius:9px;padding:10px 20px;font-weight:800;cursor:pointer">💾 រក្សាទុក</button></div></div>';
 }
 function closeProfile() { var o = document.getElementById('profileOv'); if (o) o.remove(); }
-function profPickPhoto(inp) {
-  var f = inp.files && inp.files[0]; if (!f) return;
-  var img = new Image(), url = URL.createObjectURL(f);
-  img.onload = function() {   // centre-crop to a 160×160 square JPEG → a few KB, fine to keep in the users table
-    var c = document.createElement('canvas'); c.width = c.height = 160;
-    var m = Math.min(img.width, img.height), sx = (img.width - m) / 2, sy = (img.height - m) / 2;
-    c.getContext('2d').drawImage(img, sx, sy, m, m, 0, 0, 160, 160);
-    _profPhoto = c.toDataURL('image/jpeg', 0.82); URL.revokeObjectURL(url);
-    document.getElementById('profAv').innerHTML = _avatarHtml(84, _profPhoto, '', false);
-  };
-  img.onerror = function() { showToast('❌ មិនអាចអានរូបនេះបានទេ', 'err'); };
-  img.src = url;
-}
-function profRemovePhoto() { _profPhoto = ''; document.getElementById('profAv').innerHTML = _avatarHtml(84, '', document.getElementById('prof_name').value || currentUser.username, false); }
 async function saveProfile() {
   var name = document.getElementById('prof_name').value.trim(), uname = document.getElementById('prof_user').value.trim();
   var pw0 = document.getElementById('prof_pw0').value, pw1 = document.getElementById('prof_pw1').value, pw2 = document.getElementById('prof_pw2').value;
@@ -804,7 +774,7 @@ async function saveProfile() {
   var payload = { full_name: name, username: uname };
   if (pw0 || pw1 || pw2) {
     if (!pw0) { alert('សូមបញ្ចូល Password បច្ចុប្បន្ន'); return; }
-    if (pw1.length < 6) { alert('Password ថ្មីត្រូវមានយ៉ាងតិច 6 តួ'); return; }
+    if (!pw1) { alert('សូមបញ្ចូល Password ថ្មី'); return; }
     if (pw1 !== pw2) { alert('Password ថ្មី និងការបញ្ជាក់ មិនដូចគ្នាទេ'); return; }
     var btn0 = document.getElementById('profSave'); btn0.disabled = true;
     var ok = false; try { ok = await _checkMyPassword(pw0); } catch (e) {}
@@ -816,19 +786,13 @@ async function saveProfile() {
   var sendPatch = function(pl) { return fetch(SB_CONFIG.url + '/rest/v1/app_users?id=eq.' + currentUser.id, { method: 'PATCH',
     headers: { 'apikey': SB_CONFIG.key, 'Authorization': 'Bearer ' + SB_CONFIG.key, 'Content-Type': 'application/json', 'Prefer': 'return=representation' }, body: JSON.stringify(pl) }); };
   try {
-    var withAv = Object.assign({}, payload); if (_profPhoto !== null) withAv.avatar = _profPhoto || null;
-    var r = await sendPatch(withAv), avatarSaved = _profPhoto !== null;
-    if (!r.ok && _profPhoto !== null) {          // 'avatar' column not added yet → keep the rest, store the photo on this device
-      var t = await r.text();
-      if (/avatar/i.test(t)) { r = await sendPatch(payload); avatarSaved = false; localStorage.setItem(_avatarKey(), _profPhoto || ''); if (!_profPhoto) localStorage.removeItem(_avatarKey()); showToast('⚠️ រូបថតរក្សាលើ Device នេះប៉ុណ្ណោះ — Run SQL ដើម្បីរក្សាលើ Database (សួរខ្ញុំ)', 'info'); }
-    }
+    var r = await sendPatch(payload);
     if (!r.ok) {
       var txt = await r.text();
       alert(/duplicate|unique|23505/i.test(txt) ? 'Username នេះមានអ្នកប្រើរួចហើយ សូមជ្រើសឈ្មោះផ្សេង' : ('បរាជ័យ: ' + txt));
       return;
     }
     currentUser.full_name = name; currentUser.username = uname;
-    if (_profPhoto !== null) { currentUser.avatar = _profPhoto || null; if (avatarSaved) localStorage.removeItem(_avatarKey()); }
     sessionStorage.setItem('tsnhl_user', JSON.stringify(currentUser));
     renderUserChip(); closeProfile();
     showToast('✅ Profile បានរក្សាទុក' + (payload.password_hash ? ' · Password ត្រូវបានប្តូរ' : ''), 'ok');
@@ -864,7 +828,7 @@ function startApp() {
     var dbBadge = topbarInner.querySelector('.db-badge');
     if (dbBadge) topbarInner.insertBefore(bar, dbBadge); else topbarInner.appendChild(bar);
   }
-  renderUserChip(); loadMyAvatar();
+  renderUserChip();
   _checkWebAuthnSupport();
   // Apply staff restrictions
   if (!isAdmin) applyStaffRestrictions();
