@@ -4175,6 +4175,62 @@ function printStockList() {
   _openPrintWindow(titleHtml, bodyHtml);
 }
 
+// Fridge check sheet: every bag that should physically be in the fridge right now (active, bags left,
+// not past expiry — free AND X-matched, since X-matched bags are still on the shelf), grouped by blood
+// Group (Rh Pos first, then Neg) then ប្រភេទ, one row per Bag code with a ☐ to tick when found.
+function printStockCheck() {
+  var live = allStock.filter(function(b) { return b.status === 'active' && (b.qty_remaining || 0) > 0 && (!b.expiry_date || _daysUntil(b.expiry_date) > 0); });
+  if (!live.length) { showToast('⚠️ គ្មានស្តុកសម្រាប់ Print', 'err'); return; }
+  var grpOrder = STOCK_GRPS.concat(live.map(function(b) { return b.grp; }).filter(function(g, i, a) { return STOCK_GRPS.indexOf(g) < 0 && a.indexOf(g) === i; }));
+  var typeOrder = STOCK_TYPES.concat(live.map(function(b) { return b.blood_type; }).filter(function(t, i, a) { return STOCK_TYPES.indexOf(t) < 0 && a.indexOf(t) === i; }));
+  var th = 'padding:6px 9px;text-align:left;border:1px solid #94a3b8;background:#0C4A6E;color:white;font-size:12px;white-space:nowrap';
+  var td = 'padding:5px 9px;border:1px solid #cbd5e1;font-size:12.5px';
+  var mono = "font-family:'JetBrains Mono',monospace;font-weight:800;letter-spacing:.3px";
+  var bags = function(b) { return b.qty_remaining || 0; };
+  // overview Group × ប្រភេទ
+  var types = typeOrder.filter(function(t) { return live.some(function(b) { return b.blood_type === t; }); });
+  var grand = 0;
+  var ov = '<table style="border-collapse:collapse;margin:0 0 18px"><thead><tr><th style="' + th + '">Group</th>' +
+    types.map(function(t) { return '<th style="' + th + ';text-align:center">' + eH(t) + '</th>'; }).join('') + '<th style="' + th + ';text-align:center">សរុប</th></tr></thead><tbody>';
+  var colT = {}; types.forEach(function(t) { colT[t] = 0; });
+  grpOrder.forEach(function(g) {
+    var rowT = 0, cells = types.map(function(t) {
+      var n = live.filter(function(b) { return b.grp === g && b.blood_type === t; }).reduce(function(a, b) { return a + bags(b); }, 0);
+      rowT += n; colT[t] += n; return '<td style="' + td + ';text-align:center">' + (n || '—') + '</td>';
+    }).join('');
+    if (!rowT) return;
+    grand += rowT;
+    ov += '<tr><td style="' + td + ';font-weight:900;color:' + (STOCK_GRP_COLOR[g] || '#111') + '">' + eH(g) + '</td>' + cells + '<td style="' + td + ';text-align:center;font-weight:900">' + rowT + '</td></tr>';
+  });
+  ov += '<tr style="background:#F1F5F9;font-weight:900"><td style="' + td + '">សរុប</td>' + types.map(function(t) { return '<td style="' + td + ';text-align:center">' + colT[t] + '</td>'; }).join('') + '<td style="' + td + ';text-align:center;font-size:14px">' + grand + '</td></tr></tbody></table>';
+  // one section per Group
+  var secs = '';
+  grpOrder.forEach(function(g) {
+    var gl = live.filter(function(b) { return b.grp === g; });
+    if (!gl.length) return;
+    var gTot = gl.reduce(function(a, b) { return a + bags(b); }, 0);
+    secs += '<div style="page-break-inside:avoid-page;margin-bottom:18px"><h3 style="margin:0 0 6px;font-size:15px;font-weight:900;color:' + (STOCK_GRP_COLOR[g] || '#111') + ';border-bottom:2.5px solid ' + (STOCK_GRP_COLOR[g] || '#111') + ';padding-bottom:3px">🩸 ' + eH(g) + ' <span style="font-size:12px;color:#334155;font-weight:700">· ' + gTot + ' Bag (ប្រព័ន្ធ)</span></h3>' +
+      '<table style="width:100%;border-collapse:collapse"><thead><tr><th style="' + th + ';width:34px">#</th><th style="' + th + '">លេខកូដ Bag</th><th style="' + th + '">ប្រភេទ</th><th style="' + th + '">ថ្ងៃផុតកំណត់</th><th style="' + th + '">ស្ថានភាព</th><th style="' + th + ';text-align:center;width:70px">ឃើញ ☐</th><th style="' + th + ';width:110px">កត់ចំណាំ</th></tr></thead><tbody>';
+    var k = 0;
+    typeOrder.forEach(function(t) {
+      gl.filter(function(b) { return b.blood_type === t; })
+        .sort(function(a, b) { return (a.expiry_date || '9999') < (b.expiry_date || '9999') ? -1 : 1; })
+        .forEach(function(b) {
+          var d = b.expiry_date ? _daysUntil(b.expiry_date) : null, res = b.qty_reserved || 0, n = bags(b);
+          var st = (res > 0 ? '🟡 X-match' + (n > 1 ? ' ' + res + '/' + n : '') : '🟢 ក្នុងស្តុក') + (d !== null && d <= NEAR_EXPIRY_DAYS ? ' ⏳' + d + 'ថ្ងៃ' : '');
+          k++;
+          secs += '<tr><td style="' + td + ';text-align:right;color:#64748b">' + k + '</td><td style="' + td + ';' + mono + '">' + eH(b.batch_no || ('#' + b.id)) + (n > 1 ? ' <span style="font-weight:600;font-family:inherit">× ' + n + '</span>' : '') + '</td>' +
+            '<td style="' + td + '">' + eH(t) + '</td><td style="' + td + ';white-space:nowrap">' + eH(b.expiry_date || '-') + '</td><td style="' + td + ';font-size:12px">' + st + '</td>' +
+            '<td style="' + td + ';text-align:center;font-size:18px">☐</td><td style="' + td + '"></td></tr>';
+        });
+    });
+    secs += '</tbody></table></div>';
+  });
+  var titleHtml = '<h1 style="font-size:20px;font-weight:900;margin:0 0 4px">🧊 TSNHL Blood Report — តារាងផ្ទៀងផ្ទាត់ស្តុកឈាម (ទូទឹកកក)</h1>' +
+    '<p style="color:#444;font-size:13px;font-weight:700;margin:0 0 4px">ស្តុកតាមប្រព័ន្ធ សរុប ' + grand + ' Bag · ' + live.length + ' Batch · 🟡 X-match = នៅក្នុងទូ មិនទាន់យកប្រើ</p>' +
+    '<p style="color:#666;font-size:12px;margin:0 0 14px">Printed ' + new Date().toLocaleString() + ' · អ្នកត្រួតពិនិត្យ៖ ____________________ · ចំនួនពិតក្នុងទូ៖ ________ Bag</p>';
+  _openPrintWindow(titleHtml, ov + secs);
+}
 function printStockPage() {
   var summary = document.getElementById('stock-summary-grid')?.innerHTML || '';
   var alerts  = document.getElementById('stock-alerts')?.innerHTML || '';
@@ -6554,6 +6610,7 @@ if (SB_URL && SB_URL !== 'https://eafafsasgootmplemioi.supabase.co' && SB_KEY) l
       </div>
       <div style="margin-left:auto;display:flex;gap:10px;flex-wrap:wrap">
         <button onclick="openReceiveStockModal()" style="background:var(--green);color:white;border:none;border-radius:9px;padding:10px 18px;font-size:13px;font-weight:700;cursor:pointer">➕ ទទួលចូលស្តុកថ្មី</button>
+        <button onclick="printStockCheck()" title="Print តារាងស្តុកតាម Group ឈាម មានលេខកូដ ដើម្បីផ្ទៀងផ្ទាត់នឹងទូទឹកកក" style="background:#B91C1C;color:white;border:none;border-radius:9px;padding:10px 18px;font-size:13px;font-weight:700;cursor:pointer">🧊 Print ផ្ទៀងផ្ទាត់ទូទឹកកក</button>
         <button onclick="printStockPage()" style="background:#0369A1;color:white;border:none;border-radius:9px;padding:10px 18px;font-size:13px;font-weight:700;cursor:pointer">🖨️ Print / PDF</button>
         <button onclick="exportStockExcel()" style="background:#334155;color:white;border:none;border-radius:9px;padding:10px 18px;font-size:13px;font-weight:700;cursor:pointer">📥 Export Excel</button>
       </div>
