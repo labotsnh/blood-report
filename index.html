@@ -725,6 +725,81 @@ async function doLogin() {
   }
 }
 
+// ═══════════════════════════════════════════
+// MY PROFILE — every signed-in user can edit their own photo, name, username and password
+// (admins still create / disable staff accounts on the 👥 Users page)
+// ═══════════════════════════════════════════
+function _avatarHtml(size, name, admin) {   // round badge: first letter of the name (👑 for admins)
+  var st = 'width:' + size + 'px;height:' + size + 'px;border-radius:50%;flex:0 0 auto;display:inline-flex;align-items:center;justify-content:center;font-weight:900;color:#0C4A6E;background:#E0F2FE;border:2px solid rgba(255,255,255,.7);font-size:' + Math.round(size * .45) + 'px';
+  return '<span style="' + st + '">' + (admin ? '👑' : eH(String(name || '?').trim().charAt(0).toUpperCase())) + '</span>';
+}
+function renderUserChip() {
+  var el = document.getElementById('userChip'); if (!el || !currentUser) return;
+  var nm = currentUser.full_name || currentUser.username;
+  el.innerHTML = _avatarHtml(28, nm, currentUser.role === 'admin') + '<span>' + eH(nm) + '</span>';
+}
+async function _checkMyPassword(pass) {
+  var hash = await sha256(pass);
+  try {
+    var r = await fetch(SB_CONFIG.url + '/rest/v1/rpc/login_check', { method: 'POST',
+      headers: { 'apikey': SB_CONFIG.key, 'Authorization': 'Bearer ' + SB_CONFIG.key, 'Content-Type': 'application/json' },
+      body: JSON.stringify({ p_username: currentUser.username, p_password_hash: hash }) });
+    if (r.ok) { var rows = await r.json(); return !!(rows && rows.length); }
+  } catch (e) {}
+  var r2 = await fetch(SB_CONFIG.url + '/rest/v1/app_users?id=eq.' + currentUser.id + '&select=password_hash', { headers: { 'apikey': SB_CONFIG.key, 'Authorization': 'Bearer ' + SB_CONFIG.key } });
+  var u = await r2.json(); return !!(u[0] && u[0].password_hash === hash);
+}
+function openProfile() {
+  if (!currentUser) return;
+  var ov = document.getElementById('profileOv');
+  if (!ov) { ov = document.createElement('div'); ov.id = 'profileOv'; ov.style.cssText = 'position:fixed;inset:0;background:rgba(15,23,42,.55);z-index:10000;display:flex;align-items:center;justify-content:center;padding:14px;overflow:auto'; document.body.appendChild(ov); }
+  var inp = 'width:100%;box-sizing:border-box;border:1.5px solid #CBD5E1;border-radius:9px;padding:9px 12px;font-size:14px;font-family:inherit;outline:none';
+  var lb = 'display:block;font-size:12.5px;font-weight:800;color:#334155;margin:10px 0 4px';
+  ov.innerHTML = '<div style="background:white;border-radius:18px;width:100%;max-width:420px;padding:20px 22px;box-shadow:0 20px 60px rgba(0,0,0,.35)">' +
+    '<div style="display:flex;align-items:center;margin-bottom:6px"><h3 style="margin:0;font-size:17px;font-weight:900">👤 Profile របស់ខ្ញុំ</h3><button type="button" onclick="closeProfile()" style="margin-left:auto;border:none;background:none;font-size:20px;cursor:pointer;color:#64748B">✖</button></div>' +
+    '<label style="' + lb + '">ឈ្មោះបង្ហាញ (Name)</label><input id="prof_name" style="' + inp + '" value="' + eH(currentUser.full_name || '') + '">' +
+    '<label style="' + lb + '">Username (សម្រាប់ Login)</label><input id="prof_user" autocapitalize="off" style="' + inp + '" value="' + eH(currentUser.username || '') + '">' +
+    '<div style="margin-top:14px;padding-top:10px;border-top:1px dashed #CBD5E1;font-size:13px;font-weight:900;color:#0C4A6E">🔑 ប្តូរ Password <span style="font-weight:600;color:#64748B">(ទុកទទេ បើមិនប្តូរ)</span></div>' +
+    '<label style="' + lb + '">Password បច្ចុប្បន្ន</label><input id="prof_pw0" type="password" autocomplete="current-password" style="' + inp + '">' +
+    '<label style="' + lb + '">Password ថ្មី</label><input id="prof_pw1" type="password" autocomplete="new-password" style="' + inp + '">' +
+    '<label style="' + lb + '">បញ្ជាក់ Password ថ្មី</label><input id="prof_pw2" type="password" autocomplete="new-password" style="' + inp + '">' +
+    '<div style="display:flex;gap:10px;justify-content:flex-end;margin-top:16px"><button type="button" class="btn btn-ghost" onclick="closeProfile()">បោះបង់</button>' +
+    '<button type="button" id="profSave" onclick="saveProfile()" style="background:#0369A1;color:white;border:none;border-radius:9px;padding:10px 20px;font-weight:800;cursor:pointer">💾 រក្សាទុក</button></div></div>';
+}
+function closeProfile() { var o = document.getElementById('profileOv'); if (o) o.remove(); }
+async function saveProfile() {
+  var name = document.getElementById('prof_name').value.trim(), uname = document.getElementById('prof_user').value.trim();
+  var pw0 = document.getElementById('prof_pw0').value, pw1 = document.getElementById('prof_pw1').value, pw2 = document.getElementById('prof_pw2').value;
+  if (!uname || /\s/.test(uname)) { alert('Username មិនអាចទទេ ឬមានដកឃ្លាទេ'); return; }
+  var payload = { full_name: name, username: uname };
+  if (pw0 || pw1 || pw2) {
+    if (!pw0) { alert('សូមបញ្ចូល Password បច្ចុប្បន្ន'); return; }
+    if (!pw1) { alert('សូមបញ្ចូល Password ថ្មី'); return; }
+    if (pw1 !== pw2) { alert('Password ថ្មី និងការបញ្ជាក់ មិនដូចគ្នាទេ'); return; }
+    var btn0 = document.getElementById('profSave'); btn0.disabled = true;
+    var ok = false; try { ok = await _checkMyPassword(pw0); } catch (e) {}
+    btn0.disabled = false;
+    if (!ok) { alert('Password បច្ចុប្បន្នមិនត្រឹមត្រូវទេ'); return; }
+    payload.password_hash = await sha256(pw1);
+  }
+  var btn = document.getElementById('profSave'); btn.disabled = true; btn.textContent = '⏳…';
+  var sendPatch = function(pl) { return fetch(SB_CONFIG.url + '/rest/v1/app_users?id=eq.' + currentUser.id, { method: 'PATCH',
+    headers: { 'apikey': SB_CONFIG.key, 'Authorization': 'Bearer ' + SB_CONFIG.key, 'Content-Type': 'application/json', 'Prefer': 'return=representation' }, body: JSON.stringify(pl) }); };
+  try {
+    var r = await sendPatch(payload);
+    if (!r.ok) {
+      var txt = await r.text();
+      alert(/duplicate|unique|23505/i.test(txt) ? 'Username នេះមានអ្នកប្រើរួចហើយ សូមជ្រើសឈ្មោះផ្សេង' : ('បរាជ័យ: ' + txt));
+      return;
+    }
+    currentUser.full_name = name; currentUser.username = uname;
+    sessionStorage.setItem('tsnhl_user', JSON.stringify(currentUser));
+    renderUserChip(); closeProfile();
+    showToast('✅ Profile បានរក្សាទុក' + (payload.password_hash ? ' · Password ត្រូវបានប្តូរ' : ''), 'ok');
+  } catch (e) { alert('បរាជ័យ: ' + e.message); }
+  finally { var b2 = document.getElementById('profSave'); if (b2) { b2.disabled = false; b2.textContent = '💾 រក្សាទុក'; } }
+}
+
 function showLoginErr(msg) {
   var err = document.getElementById('login_err');
   err.textContent = msg; err.style.display = 'block';
@@ -748,12 +823,12 @@ function startApp() {
     var bar = document.createElement('div');
     bar.id = 'user-info-bar';
     bar.style.cssText = 'display:flex;align-items:center;gap:6px;padding:6px 14px;margin-left:12px;background:rgba(255,255,255,.15);border-radius:20px;white-space:nowrap';
-    bar.innerHTML = '<span style="font-size:13px;color:white;font-weight:700">' +
-      (isAdmin ? '👑' : '👤') + ' ' + (currentUser.full_name || currentUser.username) + '</span>' +
+    bar.innerHTML = '<span id="userChip" onclick="openProfile()" title="មើល / កែ Profile របស់ខ្ញុំ" style="display:flex;align-items:center;gap:7px;cursor:pointer;font-size:13px;color:white;font-weight:700"></span>' +
       '<button id="setupFaceBtn" onclick="registerFaceLogin()" title="ចុះឈ្មោះ Face ID / Fingerprint លើ Device នេះ" style="display:none;background:rgba(255,255,255,.2);border:none;border-radius:14px;padding:3px 9px;font-size:11px;color:white;cursor:pointer;margin-left:2px">🔒</button>';
     var dbBadge = topbarInner.querySelector('.db-badge');
     if (dbBadge) topbarInner.insertBefore(bar, dbBadge); else topbarInner.appendChild(bar);
   }
+  renderUserChip();
   _checkWebAuthnSupport();
   // Apply staff restrictions
   if (!isAdmin) applyStaffRestrictions();
@@ -886,6 +961,11 @@ async function loadUsers() {
   }
 }
 
+function _genPass() {   // easy to read out loud: no 0/O/1/l/I
+  var c = 'abcdefghjkmnpqrstuvwxyz23456789', o = '', a = new Uint32Array(6); crypto.getRandomValues(a);
+  for (var i = 0; i < 6; i++) o += c[a[i] % c.length];
+  return o;
+}
 function openUserModal(userId) {
   editUserId = (userId !== undefined && userId !== null) ? userId : null;
   document.getElementById('um_edit_id').value = editUserId !== null ? editUserId : '';
@@ -978,7 +1058,7 @@ async function saveUser() {
         showToast('❌ Error ' + res.status + ': ' + errText, 'err');
         return;
       }
-      showToast('✅ User ត្រូវ​ បាន​ កែ​ ហើយ!', 'ok');
+      showToast('✅ User ត្រូវ​ បាន​ កែ​ ហើយ!' + (pass ? ' · Password ថ្មី៖ ' + pass : ''), 'ok');
     } else {
       var res2 = await fetch(SB_CONFIG.url + '/rest/v1/app_users', {
         method: 'POST',
@@ -995,7 +1075,7 @@ async function saveUser() {
         showToast('❌ Error ' + res2.status + ': ' + errText2, 'err');
         return;
       }
-      showToast('✅ User ថ្មី​ ត្រូវ​ បាន​ បន្ថែម​!', 'ok');
+      showToast('✅ User ថ្មី​ ត្រូវ​ បាន​ បន្ថែម​! Password៖ ' + pass, 'ok');
     }
     closeUserModal(); loadUsers();
   } catch(e) { showToast('❌ ' + e.message, 'err'); }
@@ -9649,7 +9729,9 @@ function exportReportExcel() {
       <div><label style="font-size:12px;font-weight:700;color:#374151;display:block;margin-bottom:5px">📛 ឈ្មោះ​ពេញ</label>
         <input id="um_name" type="text" style="width:100%;padding:10px 14px;border:2px solid #E5E7EB;border-radius:9px;font-size:14px;outline:none;box-sizing:border-box;font-family:Noto Sans Khmer,sans-serif"></div>
       <div><label style="font-size:12px;font-weight:700;color:#374151;display:block;margin-bottom:5px">🔒 Password <span id="um_pw_note" style="color:#9CA3AF;font-weight:400">(ទុក​ ទទេ = មិន​ ផ្លាស់ប្ដូរ)</span></label>
-        <input id="um_pass" type="password" placeholder="password..." style="width:100%;padding:10px 14px;border:2px solid #E5E7EB;border-radius:9px;font-size:14px;outline:none;box-sizing:border-box"></div>
+        <div style="display:flex;gap:8px"><input id="um_pass" type="text" autocomplete="off" placeholder="password..." style="flex:1;min-width:0;padding:10px 14px;border:2px solid #E5E7EB;border-radius:9px;font-size:14px;outline:none;box-sizing:border-box;font-family:'JetBrains Mono',monospace">
+        <button type="button" onclick="document.getElementById('um_pass').value=_genPass()" title="បង្កើត Password ថ្មីដោយស្វ័យប្រវត្តិ" style="border:2px solid #E5E7EB;background:white;border-radius:9px;padding:0 12px;cursor:pointer;font-weight:700;white-space:nowrap">🎲 បង្កើត</button></div>
+        <div style="font-size:11px;color:#6B7280;margin-top:4px;line-height:1.5">ប្រព័ន្ធរក្សាតែ Password ដែលអ៊ិនគ្រីបរួច មិនអាចមើល Password ចាស់បានទេ។ បើបុគ្គលិកភ្លេច ដាក់ Password ថ្មីនៅទីនេះ ហើយប្រាប់គាត់។</div></div>
       <div><label style="font-size:12px;font-weight:700;color:#374151;display:block;margin-bottom:5px">🎭 Role</label>
         <select id="um_role" onchange="document.getElementById('um_permissions_section').style.display=this.value==='admin'?'none':''" style="width:100%;padding:10px 14px;border:2px solid #E5E7EB;border-radius:9px;font-size:14px;outline:none;cursor:pointer">
           <option value="staff">Staff (Data Entry + Edit)</option>
