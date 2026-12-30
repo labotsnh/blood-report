@@ -2016,7 +2016,7 @@ function readForm() {
   const xm = parseFloat(document.getElementById('f_xmatch').value) || 0;
   const us  = parseFloat(document.getElementById('f_used').value)   || 0;
   return {
-    sheet:         document.getElementById('daySelect').value,
+    sheet:         (/^\d{4}-(\d{2})/.exec(document.getElementById('f_date')?.value || '') ? 'Month ' + parseInt(/^\d{4}-(\d{2})/.exec(document.getElementById('f_date').value)[1], 10) : document.getElementById('daySelect').value),   // follows the record date
     sn_code:       getSNValue(),
     date:          document.getElementById('f_date').value || null,
     hn:            v('f_hn'), name: v('f_name'), age: v('f_age'), age_month: v('f_age_month'), age_day: v('f_age_day'),
@@ -4407,15 +4407,16 @@ async function loadRecords() {
     allRecs = allRecs.filter(r => !r.deleted_at); // hide soft-deleted records from main view
     try { reasonListRefresh(); } catch (e) {}
     try { labChipsRefresh(); } catch (e) {}
-    const sheets = [...new Set(allRecs.map(r => r.sheet))];
+    const periods = [...new Set(allRecs.map(_recMonthKey))];
     if (!_autoMonthDone) {
       _autoMonthDone = true;
-      const curMonthSheet = 'Month ' + (new Date().getMonth() + 1);
-      if (sheets.includes(curMonthSheet)) activeDay = curMonthSheet;
+      const t = _todayStr(), curMonth = t.slice(0, 7);   // open on this month; else this year
+      if (periods.includes(curMonth)) activeDay = curMonth;
+      else if (periods.some(k => k.indexOf(t.slice(0, 4) + '-') === 0)) activeDay = t.slice(0, 4);
     }
     document.getElementById('st-total').textContent = allRecs.length;
-    document.getElementById('st-days').textContent  = sheets.length;
-    buildChips(sheets);
+    document.getElementById('st-days').textContent  = periods.length;
+    buildChips();
     updateSpecialCounts();
     applyFilter();
   } catch(e) {
@@ -4425,27 +4426,54 @@ async function loadRecords() {
   }
 }
 
-function buildChips(sheets) {
-  const bar = document.getElementById('dayBar'); bar.innerHTML = '';
-  const all = document.createElement('div');
-  all.className = 'dchip' + (activeDay === 'all' ? ' on' : '');
-  all.textContent = 'ទាំងអស់ (' + allRecs.length + ')';
-  all.onclick = () => { activeDay = 'all'; buildChips([...new Set(allRecs.map(r => r.sheet))]); applyFilter(); };
-  bar.appendChild(all);
-  sheets.sort().forEach(s => {
-    const cnt = allRecs.filter(r => r.sheet === s).length;
-    const c = document.createElement('div');
-    c.className = 'dchip' + (activeDay === s ? ' on' : '');
-    c.textContent = s + ' (' + cnt + ')';
-    c.onclick = () => { activeDay = s; buildChips(sheets); applyFilter(); };
-    bar.appendChild(c);
+// ── Main File period filter: Year → Month, taken from each record's DATE (not the old "Month N" sheet label,
+// which would mix Jan 2026 with Jan 2027). Records with no usable date fall back to their sheet label.
+var _KH_MONTHS = ['មករា','កុម្ភៈ','មីនា','មេសា','ឧសភា','មិថុនា','កក្កដា','សីហា','កញ្ញា','តុលា','វិច្ឆិកា','ធ្នូ'];
+function _recMonthKey(r) {
+  var m = /^(\d{4})-(\d{2})/.exec(String(r.date || ''));
+  return m ? m[1] + '-' + m[2] : (r.sheet || 'មិនស្គាល់');
+}
+function _dayMatch(r) {
+  if (activeDay === 'all') return true;
+  var k = _recMonthKey(r);
+  return /^\d{4}$/.test(activeDay) ? k.indexOf(activeDay + '-') === 0 : k === activeDay;
+}
+function buildChips() {
+  var bar = document.getElementById('dayBar'); bar.innerHTML = '';
+  var cnt = {}, yrs = {}, other = {};
+  allRecs.forEach(function(r) {
+    var k = _recMonthKey(r); cnt[k] = (cnt[k] || 0) + 1;
+    var y = /^\d{4}-/.test(k) ? k.slice(0, 4) : null;
+    if (y) yrs[y] = (yrs[y] || 0) + 1; else other[k] = 1;
   });
+  var mk = function(label, key, n, extra) {
+    var c = document.createElement('div');
+    c.className = 'dchip' + (activeDay === key ? ' on' : '') + (extra || '');
+    c.textContent = label + ' (' + n + ')';
+    c.onclick = function() { activeDay = key; buildChips(); applyFilter(); };
+    return c;
+  };
+  var row1 = document.createElement('div'); row1.style.cssText = 'display:flex;flex-wrap:wrap;gap:6px;align-items:center';
+  row1.appendChild(mk('ទាំងអស់', 'all', allRecs.length));
+  Object.keys(yrs).sort().reverse().forEach(function(y) { row1.appendChild(mk('📅 ' + y, y, yrs[y])); });
+  Object.keys(other).sort().forEach(function(k) { row1.appendChild(mk(k, k, cnt[k])); });
+  bar.appendChild(row1);
+  // months of the chosen year (the year itself, or the year of the chosen month)
+  var yr = /^\d{4}$/.test(activeDay) ? activeDay : (/^\d{4}-\d{2}$/.test(activeDay) ? activeDay.slice(0, 4) : '');
+  if (yr) {
+    var row2 = document.createElement('div'); row2.style.cssText = 'display:flex;flex-wrap:wrap;gap:6px;align-items:center;margin-top:8px';
+    Object.keys(cnt).filter(function(k) { return k.indexOf(yr + '-') === 0; }).sort().forEach(function(k) {
+      var mi = parseInt(k.slice(5), 10);
+      row2.appendChild(mk(_KH_MONTHS[mi - 1] + ' · ' + mi + '/' + yr.slice(2), k, cnt[k]));
+    });
+    bar.appendChild(row2);
+  }
 }
 
 var activeSpecial = ''; // 'sent' | 'jamphak' | 'notret' | ''
 
 function updateSpecialCounts() {
-  const baseRecs = activeDay === 'all' ? allRecs : allRecs.filter(r => r.sheet === activeDay);
+  const baseRecs = activeDay === 'all' ? allRecs : allRecs.filter(_dayMatch);
   const sentCount    = baseRecs.filter(r => parseFloat(r.stock_sent)   > 0).length;
   const jamphakCount = baseRecs.filter(r => parseFloat(r.given_count)  > 0).length;
   const notretCount  = baseRecs.filter(r => parseFloat(r.not_returned) > 0).length;
@@ -4561,7 +4589,7 @@ function applyFilter() {
   const wd   = (document.getElementById('s-ward')?.value || '').trim().toLowerCase();
   const dt   = (document.getElementById('s-date')?.value || '').trim();
   filtered = allRecs.filter(r => {
-    if (activeDay !== 'all' && r.sheet !== activeDay) return false;
+    if (!_dayMatch(r)) return false;
     if (hn && !(String(r.hn || '').toLowerCase().includes(hn) || String(r.name || '').toLowerCase().includes(hn))) return false;
     if (wd && !(String(r.ward_from || '').toLowerCase().includes(wd) || String(r.ward_to || '').toLowerCase().includes(wd))) return false;
     if (_wardSel.length && !(_wardSel.indexOf(r.ward_from || '') >= 0 || _wardSel.indexOf(r.ward_to || '') >= 0)) return false;
