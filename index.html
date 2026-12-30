@@ -3151,6 +3151,7 @@ function buildStockPage() {
     return '<button onclick="stockSetFilter(\'' + f.k + '\')" style="border:1.5px solid ' + (on?'#0369A1':'var(--border)') + ';background:' + (on?'#0369A1':'white') + ';color:' + (on?'white':'#334155') + ';border-radius:20px;padding:6px 13px;font-size:12px;font-weight:700;cursor:pointer">' + f.label + ' (' + f.n + ')</button>';
   }).join('');
 
+  var _xt = document.getElementById('stock-xm-tools'); if (_xt) _xt.style.display = (_stockFilter === 'reserved' && _isAdminUser()) ? 'flex' : 'none';
   // ── ⬜ អស់ស្តុក: not a batch list — the Groups whose available Bags are at/below the threshold ──
   if (_stockFilter === 'empty' && !_stockSearch) {
     var gEl0 = document.getElementById('stock-grp-chips'); if (gEl0) { gEl0.innerHTML = ''; gEl0.style.opacity = ''; }
@@ -3398,6 +3399,98 @@ async function stockReconcileReserved() {
   for (var i = 0; i < leaks.length; i++) { try { await _adjustBatch(leaks[i].b, 0, -leaks[i].n, 'reconcile_release'); } catch (e) { showToast('❌ ' + e.message, 'err'); } }
   buildStockPage();
   showToast('✅ បានបញ្ជូន ' + total + ' Bag ត្រឡប់ចូលស្តុកវិញ', 'ok');
+}
+// ── 🧹 Clean-up of stale 🟡 X-match bags ──────────────────────────────────────────────────────
+// Lists every patient-record bag that is X-matched but never ticked យកប្រើ / វិលចូលស្តុក, oldest first.
+// Ticked ones are marked "🔄 វិលចូលស្តុក" on the record (same fields as ticking it by hand) and their
+// hold is released, so the bag is 🟢 ក្នុងស្តុក again. Nothing is changed until the admin confirms.
+var _xmRows = [];
+async function openXmCleanup() {
+  if (!_isAdminUser()) { showToast('⛔ សម្រាប់ Admin ប៉ុណ្ណោះ', 'err'); return; }
+  showToast('កំពុងផ្ទុក…', 'info');
+  await loadStock(true);
+  var recs = (await sbSelect() || []).filter(function(r) { return !r.deleted_at; });
+  _xmRows = [];
+  recs.forEach(function(r) {
+    BAG_SFXS.forEach(function(sfx, i) {
+      if (_bagState(r, sfx) !== 'reserved') return;
+      var held = _findHeldBatch(r, sfx), code = r['blood_code' + sfx] || '';
+      var age = r.date ? Math.max(0, -_daysUntil(String(r.date).slice(0, 10))) : 0;
+      _xmRows.push({ rec: r, sfx: sfx, bag: i + 1, code: code, held: !!held, batch: held,
+        label: held ? (held.batch_no || ('#' + held.id)) : (code || '—'), age: age,
+        exp: held ? held.expiry_date : '' });
+    });
+  });
+  _xmRows.sort(function(a, b) { return b.age - a.age; });
+  var ov = document.getElementById('xmCleanupOv');
+  if (!ov) { ov = document.createElement('div'); ov.id = 'xmCleanupOv'; ov.style.cssText = 'position:fixed;inset:0;background:rgba(15,23,42,.55);z-index:9999;display:flex;align-items:flex-start;justify-content:center;padding:30px 12px;overflow:auto'; document.body.appendChild(ov); }
+  ov.innerHTML = '<div style="background:white;border-radius:16px;max-width:1000px;width:100%;padding:18px 20px;box-shadow:0 20px 60px rgba(0,0,0,.35)">' +
+    '<div style="display:flex;align-items:center;gap:10px;flex-wrap:wrap;margin-bottom:10px"><h3 style="margin:0;font-size:17px;font-weight:900">🧹 សម្អាត X-match ចាស់ — <span id="xmCnt"></span></h3>' +
+    '<button type="button" class="btn btn-ghost" style="margin-left:auto" onclick="document.getElementById(\'xmCleanupOv\').remove()">✖ បិទ</button></div>' +
+    '<div style="font-size:13px;color:#475569;line-height:1.7;margin-bottom:10px">Bag ខាងក្រោមត្រូវបាន X-match ក្នុង record អ្នកជំងឺ តែមិនទាន់ចុច <b>យកប្រើ</b> ឬ <b>វិលចូលស្តុក</b>។ ជ្រើស Bag ដែលផ្នែកមិនបានយកប្រើ ហើយចុច <b>វិលចូលស្តុក</b> — ប្រព័ន្ធនឹងគូស 🔄 វិលចូលស្តុក ក្នុង record ហើយ Bag ត្រឡប់ទៅ 🟢។ <b>បើ Bag ត្រូវបានយកប្រើពិត សូមកែ record នោះដោយដៃ (✅ យកប្រើ) មិនត្រូវជ្រើសទេ។</b></div>' +
+    '<div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap;margin-bottom:10px;font-size:13px;font-weight:700">ជ្រើសស្វ័យប្រវត្តិ Bag ដែល X-match មកហើយ ≥ ' +
+    '<input type="number" id="xmDays" value="3" min="0" style="width:60px;border:1.5px solid var(--border);border-radius:7px;padding:4px 7px;font-weight:800" oninput="xmAutoSelect()"> ថ្ងៃ ' +
+    '<button type="button" class="btn btn-ghost" onclick="xmSelectAll(true)">ជ្រើសទាំងអស់</button><button type="button" class="btn btn-ghost" onclick="xmSelectAll(false)">មិនជ្រើស</button></div>' +
+    '<div style="max-height:52vh;overflow:auto;border:1px solid var(--border);border-radius:10px"><table style="width:100%;border-collapse:collapse;font-size:12.5px"><thead><tr style="background:#0C4A6E;color:white;position:sticky;top:0">' +
+    ['','លេខកូដ Bag','Group/ប្រភេទ','អ្នកជំងឺ (HN)','ផ្នែក','ថ្ងៃស្នើសុំ','អាយុ (ថ្ងៃ)','ថ្ងៃផុតកំណត់'].map(function(t) { return '<th style="padding:8px 10px;text-align:left;white-space:nowrap">' + t + '</th>'; }).join('') + '</tr></thead><tbody>' +
+    _xmRows.map(function(x, i) {
+      var r = x.rec;
+      return '<tr style="border-bottom:1px solid #E2E8F0"><td style="padding:6px 10px"><input type="checkbox" class="xm-cb" data-i="' + i + '" onchange="xmCount()" style="width:16px;height:16px"></td>' +
+        '<td style="padding:6px 10px;font-family:\'JetBrains Mono\',monospace;font-weight:700">' + eH(x.label) + ' <span style="font-family:inherit;color:#94A3B8;font-weight:600">· Bag ' + x.bag + '</span>' + (x.held ? '' : ' <span title="មិនមាន hold ក្នុងស្តុក — នឹងកែតែ record" style="color:#B45309">⚠️</span>') + '</td>' +
+        '<td style="padding:6px 10px">' + eH((r['grp' + x.sfx] || '-') + ' ' + (r['blood_type' + x.sfx] || '')) + '</td>' +
+        '<td style="padding:6px 10px;font-weight:700">' + eH(r.name || '-') + ' <span style="color:#64748B;font-weight:600">(' + eH(r.hn || '-') + ')</span></td>' +
+        '<td style="padding:6px 10px">' + eH(r.ward_from || '-') + '</td><td style="padding:6px 10px;white-space:nowrap">' + eH(String(r.date || '-').slice(0, 10)) + '</td>' +
+        '<td style="padding:6px 10px;text-align:right;font-weight:900;color:' + (x.age >= 3 ? '#B91C1C' : '#334155') + '">' + x.age + '</td><td style="padding:6px 10px;white-space:nowrap">' + eH(x.exp || '-') + '</td></tr>';
+    }).join('') + '</tbody></table></div>' +
+    (_xmRows.length ? '' : '<div class="empty" style="padding:24px"><div class="ei">✅</div><p>គ្មាន Bag X-match ដែលជាប់ក្នុង record ទេ។ បើ 🟡 នៅតែមាន សូមប្រើប៊ូតុង 🔧 ពិនិត្យ ក្នុងប្រអប់ពន្យល់។</p></div>') +
+    '<div style="display:flex;gap:10px;justify-content:flex-end;margin-top:12px"><button type="button" id="xmGo" class="btn" onclick="xmApply()" style="background:#0369A1;color:white;border:none;border-radius:9px;padding:10px 18px;font-weight:800;cursor:pointer">🔄 វិលចូលស្តុក (ដែលបានជ្រើស)</button></div></div>';
+  xmAutoSelect();
+}
+function xmCount() {
+  var n = document.querySelectorAll('.xm-cb:checked').length;
+  var c = document.getElementById('xmCnt'); if (c) c.textContent = _xmRows.length + ' Bag ជាប់ · ជ្រើស ' + n;
+  var g = document.getElementById('xmGo'); if (g) g.textContent = '🔄 វិលចូលស្តុក (' + n + ' Bag)';
+}
+function xmAutoSelect() {
+  var d = parseInt(document.getElementById('xmDays').value, 10); if (isNaN(d)) d = 3;
+  document.querySelectorAll('.xm-cb').forEach(function(cb) { cb.checked = _xmRows[+cb.dataset.i].age >= d; });
+  xmCount();
+}
+function xmSelectAll(on) { document.querySelectorAll('.xm-cb').forEach(function(cb) { cb.checked = on; }); xmCount(); }
+async function xmApply() {
+  var picks = Array.prototype.map.call(document.querySelectorAll('.xm-cb:checked'), function(cb) { return _xmRows[+cb.dataset.i]; });
+  if (!picks.length) { showToast('⚠️ មិនទាន់ជ្រើស Bag ទេ', 'err'); return; }
+  if (!confirm('គូស "🔄 វិលចូលស្តុក" លើ ' + picks.length + ' Bag ហើយបញ្ជូនត្រឡប់ទៅ 🟢 ក្នុងស្តុក?\n(Bag ទាំងនេះត្រូវបានចាត់ទុកថា មិនបានយកប្រើ)')) return;
+  var now = new Date(), pad = function(n) { return (n < 10 ? '0' : '') + n; };
+  var stamp = now.getFullYear() + '-' + pad(now.getMonth() + 1) + '-' + pad(now.getDate()) + ' ' + pad(now.getHours()) + ':' + pad(now.getMinutes());
+  var byRec = {}; picks.forEach(function(x) { (byRec[x.rec.id] = byRec[x.rec.id] || []).push(x); });
+  var done = 0, fail = 0;
+  var ids = Object.keys(byRec);
+  for (var i = 0; i < ids.length; i++) {
+    var group = byRec[ids[i]], rec = group[0].rec, ch = {};
+    group.forEach(function(x) {
+      ch['bag_back' + x.sfx] = 'yes'; ch['bag_back_dt' + x.sfx] = stamp;
+      ch['bag_back_reason' + x.sfx] = 'មិនបានយកប្រើ (សម្អាត X-match ស្តុក)';
+    });
+    var xm = parseFloat(rec.xmatch) || 0, us = parseFloat(rec.qty_used) || 0, ret = parseFloat(rec.qty_return) || 0;
+    var bk = (parseFloat(rec.back_stock) || 0) + group.length;
+    var cannot = rec.cannot_return === 'ពុំអាច' || rec.cannot_return === 'yes';
+    ch.back_stock = String(bk); ch.stock_sent = Math.max(0, xm - us - bk);
+    ch.given_count = cannot ? 0 : Math.max(0, xm - bk - ret); ch.not_returned = ch.given_count;
+    var row = Object.assign({}, rec, ch);
+    try {
+      await applyStockDeltas(rec, row);   // releases each hold → 🟢
+      var payload = Object.assign({}, ch, { _stockApplied: row._stockApplied });
+      BAG_SFXS.forEach(function(sfx) { if (row['bag_batch_no' + sfx] !== rec['bag_batch_no' + sfx]) payload['bag_batch_no' + sfx] = row['bag_batch_no' + sfx]; });
+      await _saveWithStockFallback(function(pl) { return sbUpdate(rec.id, pl); }, payload);
+      try { logAudit('update', rec.id, rec, row); } catch (e) {}
+      done += group.length;
+    } catch (e) { fail += group.length; console.warn('xm cleanup failed', rec.id, e.message); }
+  }
+  var ov = document.getElementById('xmCleanupOv'); if (ov) ov.remove();
+  showToast((fail ? '⚠️ ' : '✅ ') + 'វិលចូលស្តុក ' + done + ' Bag' + (fail ? ' · បរាជ័យ ' + fail : ''), fail ? 'err' : 'ok');
+  await loadStock(true); buildStockPage();
+  try { await loadRecords(); } catch (e) {}
 }
 function stockSetFilter(f) { _stockFilter = f; buildStockPage(); }
 // From the near-expiry banner: show the "ជិតផុតកំណត់" batches (optionally one Group) in the list below
@@ -6642,6 +6735,10 @@ if (SB_URL && SB_URL !== 'https://eafafsasgootmplemioi.supabase.co' && SB_KEY) l
       </div>
       <button type="button" class="btn btn-ghost" onclick="stockSearch()" style="white-space:nowrap">🔍 ស្វែងរក</button>
       <div id="stock-grp-chips" style="display:flex;align-items:center;gap:6px;flex-wrap:wrap;margin-left:auto"></div>
+    </div>
+    <div id="stock-xm-tools" style="display:none;align-items:center;gap:10px;flex-wrap:wrap;background:#FFFBEB;border:1.5px solid #FDE68A;border-radius:12px;padding:10px 14px;margin-bottom:12px;font-size:13px;color:#92400E;font-weight:700">
+      <span>🟡 Bag ដែល X-match ហើយ តែបុគ្គលិកមិនបានចុច "វិលចូលស្តុក" ឬ "យកប្រើ" នឹងជាប់នៅទីនេះ។</span>
+      <button type="button" class="btn btn-ghost" onclick="openXmCleanup()" style="border-color:#F59E0B;color:#92400E">🧹 សម្អាត X-match ចាស់ (Admin)</button>
     </div>
     <details id="stock-legend" open style="background:#F8FAFC;border:1.5px solid var(--border);border-radius:12px;padding:10px 16px;margin-bottom:12px;font-size:13px;line-height:1.9;color:#334155">
       <summary style="cursor:pointer;font-weight:900;color:#0C4A6E">ℹ️ ន័យនៃស្ថានភាពនីមួយៗ</summary>
