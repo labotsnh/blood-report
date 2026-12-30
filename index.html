@@ -192,6 +192,7 @@ body{font-family:Noto Sans Khmer,sans-serif;background:var(--bg);color:var(--tex
 .lab-chips{display:flex;flex-wrap:wrap;gap:6px;align-items:center;margin-top:6px}
 .lab-chips:empty{display:none}
 .lab-chips-t{font-size:11px;font-weight:800;color:#64748B;flex-basis:100%}
+.lab-chip.me{border:1.5px solid #0369A1}
 /* inside a Bag row: staff dropdown and its quick picks sit on ONE line, level with the other fields */
 .bag-row .fld:has(> .lab-chips){grid-column:span 5;display:flex;flex-direction:row;flex-wrap:wrap;align-items:center;gap:6px 10px}
 .bag-row .fld:has(> .lab-chips) > label:first-child{flex:0 0 100%}
@@ -759,6 +760,7 @@ function openProfile() {
     '<div style="display:flex;align-items:center;margin-bottom:6px"><h3 style="margin:0;font-size:17px;font-weight:900">👤 Profile របស់ខ្ញុំ</h3><button type="button" onclick="closeProfile()" style="margin-left:auto;border:none;background:none;font-size:20px;cursor:pointer;color:#64748B">✖</button></div>' +
     '<label style="' + lb + '">ឈ្មោះបង្ហាញ (Name)</label><input id="prof_name" style="' + inp + '" value="' + eH(currentUser.full_name || '') + '">' +
     '<label style="' + lb + '">Username (សម្រាប់ Login)</label><input id="prof_user" autocapitalize="off" style="' + inp + '" value="' + eH(currentUser.username || '') + '">' +
+    '<label style="' + lb + '">🧑‍⚕️ កូដបុគ្គលិក Lab របស់ខ្ញុំ <span style="font-weight:600;color:#64748B">(បង្ហាញមុនគេ ពេលជ្រើសបុគ្គលិក)</span></label><select id="prof_lab" style="' + inp + '">' + labStaffOpts(_myLabCode()) + '</select>' +
     '<div style="margin-top:14px;padding-top:10px;border-top:1px dashed #CBD5E1;font-size:13px;font-weight:900;color:#0C4A6E">🔑 ប្តូរ Password <span style="font-weight:600;color:#64748B">(ទុកទទេ បើមិនប្តូរ)</span></div>' +
     '<label style="' + lb + '">Password បច្ចុប្បន្ន</label><input id="prof_pw0" type="password" autocomplete="current-password" style="' + inp + '">' +
     '<label style="' + lb + '">Password ថ្មី</label><input id="prof_pw1" type="password" autocomplete="new-password" style="' + inp + '">' +
@@ -772,6 +774,8 @@ async function saveProfile() {
   var pw0 = document.getElementById('prof_pw0').value, pw1 = document.getElementById('prof_pw1').value, pw2 = document.getElementById('prof_pw2').value;
   if (!uname || /\s/.test(uname)) { alert('Username មិនអាចទទេ ឬមានដកឃ្លាទេ'); return; }
   var payload = { full_name: name, username: uname };
+  var labSel = document.getElementById('prof_lab');
+  if (labSel) { var lk = 'tsnhl_mylab_' + currentUser.id; if (labSel.value) localStorage.setItem(lk, labSel.value); else localStorage.removeItem(lk); }
   if (pw0 || pw1 || pw2) {
     if (!pw0) { alert('សូមបញ្ចូល Password បច្ចុប្បន្ន'); return; }
     if (!pw1) { alert('សូមបញ្ចូល Password ថ្មី'); return; }
@@ -794,7 +798,7 @@ async function saveProfile() {
     }
     currentUser.full_name = name; currentUser.username = uname;
     sessionStorage.setItem('tsnhl_user', JSON.stringify(currentUser));
-    renderUserChip(); closeProfile();
+    renderUserChip(); closeProfile(); try { labChipsRefresh(); } catch (e) {}
     showToast('✅ Profile បានរក្សាទុក' + (payload.password_hash ? ' · Password ត្រូវបានប្តូរ' : ''), 'ok');
   } catch (e) { alert('បរាជ័យ: ' + e.message); }
   finally { var b2 = document.getElementById('profSave'); if (b2) { b2.disabled = false; b2.textContent = '💾 រក្សាទុក'; } }
@@ -1740,6 +1744,14 @@ function _labTop(fam) {
   Object.keys(loc).forEach(function(v) { cnt[v] = (cnt[v] || 0) + loc[v]; });
   return Object.keys(cnt).sort(function(a, b) { return cnt[b] - cnt[a]; }).slice(0, 6);
 }
+// The signed-in user's own lab code (set once in 👤 Profile; guessed from the username when it matches a code)
+function _myLabCode() {
+  if (typeof currentUser === 'undefined' || !currentUser) return '';
+  var c = localStorage.getItem('tsnhl_mylab_' + currentUser.id) || '';
+  if (c) return c;
+  var g = String(currentUser.username || '').toUpperCase();
+  return _LAB_CODES.indexOf(g) >= 0 ? g : '';
+}
 function _labChipsFor(el) {
   var fam = _labFamilyOf(el);
   if (!fam) return;
@@ -1752,13 +1764,17 @@ function _labChipsFor(el) {
     el.addEventListener('change', function() { _labBump(fam, el.value); _labPaint(el); });
     el.addEventListener('input', function() { _labPaint(el); });
   }
-  var top = _labTop(fam);
-  box.innerHTML = top.length ? '<span class="lab-chips-t">⭐ ប្រើញឹកញាប់៖</span>' + top.map(function(v) {
+  var me = _myLabCode();
+  var top = _labTop(fam).filter(function(v) { return v !== me; });
+  var meChip = me ? '<button type="button" class="lab-chip me" data-v="' + me.replace(/"/g, '&quot;') + '" title="កូដរបស់ខ្ញុំ (អ្នកកំពុងប្រើ)">👤 ' + me.replace(/</g, '&lt;') + '</button>'
+    : (typeof currentUser !== 'undefined' && currentUser ? '<button type="button" class="lab-chip me" data-setme="1" title="កំណត់កូដ Lab របស់ខ្ញុំ ដើម្បីជ្រើសលឿន">👤 កំណត់កូដខ្ញុំ</button>' : '');
+  box.innerHTML = (top.length || meChip) ? '<span class="lab-chips-t">⭐ ប្រើញឹកញាប់៖</span>' + meChip + top.map(function(v) {
     return '<button type="button" class="lab-chip" data-v="' + String(v).replace(/"/g, '&quot;') + '">' + String(v).replace(/</g, '&lt;') + '</button>';
   }).join('') : '';
   box.onclick = function(ev) {
     var b = ev.target.closest && ev.target.closest('.lab-chip');
     if (!b || el.disabled) return;
+    if (b.getAttribute('data-setme')) { openProfile(); return; }
     var v = b.getAttribute('data-v');
     el.value = v;
     if (el.tagName === 'SELECT' && el.value !== v) {   // code not in the dropdown yet → add it
@@ -4871,8 +4887,9 @@ function esel(k, l, opts, val) {
 function eH(s) { return String(s).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/"/g,'&quot;'); }
 
 
+var _LAB_CODES = ['SMH', 'SLS', 'NBT', 'SPT', 'SSD', 'HSN', 'CCT', 'HSC', 'KRN', 'TSP', 'HSP', 'SSN', 'EKP', 'VVK', 'SCL', 'PVN', 'YMR', 'NSM', 'THL', 'CSI', 'DOD', 'HCY', 'LST', 'DSP', 'VCN', 'LSN', 'KNT', 'YKN', 'TEL', 'CSR', 'SML', 'ECP'];
 function labStaffOpts(v) {
-  var labs = ['SMH', 'SLS', 'NBT', 'SPT', 'SSD', 'HSN', 'CCT', 'HSC', 'KRN', 'TSP', 'HSP', 'SSN', 'EKP', 'VVK', 'SCL', 'PVN', 'YMR', 'NSM', 'THL', 'CSI', 'DOD', 'HCY', 'LST', 'DSP', 'VCN', 'LSN', 'KNT', 'YKN', 'TEL', 'CSR', 'SML', 'ECP'];
+  var labs = _LAB_CODES;
   return '<option value="">' + '-- ជ្រើស --</option>' + labs.map(function(l){ return '<option value="' + l + '"' + (v===l?' selected':'') + '>' + l + '</option>'; }).join('');
 }
 function buildEditForm(r) {
